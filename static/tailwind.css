@@ -51,6 +51,19 @@
   .shot { @apply mb-2 flex items-start gap-3 px-2 text-xs text-slate-500; }
   .shot img { @apply block w-52 cursor-zoom-in rounded-lg ring-1 ring-slate-200; }
 
+  /* 版次：在左欄最下面，錄音頁在標題旁邊（.down，往下展開） */
+  #version { @apply relative text-xs text-slate-500; }
+  .ver { @apply block w-full cursor-pointer px-4 py-2 text-left hover:text-slate-200; }
+  .ver b { @apply mt-1 block font-normal text-amber-400; }
+  #version.down .ver b { @apply mt-0 ml-3 inline; }
+  .ver-panel { @apply absolute bottom-full left-2 z-30 mb-1 hidden max-h-[70vh] w-96 overflow-auto rounded-xl bg-white p-4 text-slate-700 shadow-2xl ring-1 ring-slate-200; }
+  .ver-panel.open { @apply block; }
+  #version.down .ver-panel { @apply top-full bottom-auto mt-1; }
+  .ver-panel h4 { @apply mt-3 mb-1 font-semibold text-slate-900 first:mt-0; }
+  .ver-panel li { @apply flex gap-2 py-0.5 leading-relaxed; }
+  .ver-panel li span { @apply shrink-0 text-slate-400 tabular-nums; }
+  .ver-panel .note { @apply mb-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800 ring-1 ring-amber-200; }
+
   /* 搜尋結果 */
   .sr { @apply cursor-pointer rounded-md px-2 py-1 hover:bg-slate-100; }
   mark { @apply rounded-sm bg-amber-200 px-0.5 text-inherit; }

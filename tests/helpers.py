@@ -1,4 +1,4 @@
-"""測試用的小工具：假會議、合成音檔。匯入路徑由 conftest.py 先設好。"""
+"""測試用的小工具：假會議、合成音檔、假的 git repo。匯入路徑由 conftest.py 先設好。"""
 import json
 import shutil
 import subprocess
@@ -30,6 +30,22 @@ def write_meeting(root, name, texts, meta=None, **project_extra):
 
 def read_project(d):
     return json.loads((d / "project.json").read_text(encoding="utf-8"))
+
+
+def sh(cwd, *args):
+    """在 cwd 執行 git，回傳印出的內容。"""
+    r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+                       cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+def publish(upstream, files, msg):
+    """在「GitHub」那一份改檔並 commit。"""
+    for name, text in files.items():
+        (upstream / name).write_text(text, encoding="utf-8")
+    sh(upstream, "add", "-A")
+    sh(upstream, "commit", "-q", "-m", msg)
 
 
 def make_long_tone(path, seconds, unit=8):

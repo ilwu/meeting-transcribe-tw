@@ -4,7 +4,6 @@ import http.server
 import json
 import shutil
 import socket
-import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -14,23 +13,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "utils"))
 import update  # noqa: E402
+from helpers import publish, sh  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not shutil.which("git"), reason="沒有 git")
-
-
-def sh(cwd, *args):
-    r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
-                       cwd=cwd, capture_output=True, text=True, encoding="utf-8")
-    assert r.returncode == 0, r.stderr
-    return r.stdout.strip()
-
-
-def publish(upstream, files, msg):
-    """在「GitHub」那一份改檔並 commit。"""
-    for name, text in files.items():
-        (upstream / name).write_text(text, encoding="utf-8")
-    sh(upstream, "add", "-A")
-    sh(upstream, "commit", "-q", "-m", msg)
 
 
 @pytest.fixture(scope="module")
@@ -120,7 +105,7 @@ def test_gets_new_version_and_keeps_user_data(repos, capsys):
     #====================================
     assert (installed / "app.py").read_text(encoding="utf-8") == "v2"
     out = capsys.readouterr().out
-    assert "第二版：修好錄音" in out and "start.bat" in out
+    assert "從第 1 版升到第 2 版" in out and "第二版：修好錄音" in out and "start.bat" in out
 
     #====================================
     # 使用者的資料沒被動到

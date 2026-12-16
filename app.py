@@ -19,12 +19,15 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT / "pipeline"))
+sys.path.append(str(ROOT / "utils"))
 from run import FALLBACK_MODEL, glossary  # noqa: E402  共用備援模型與詞彙表讀取
 import recorder  # noqa: E402  實體會議錄音
 import notes as notes_mod  # noqa: E402  會議紀錄
 import correct as correct_mod  # noqa: E402  錯字建議
 import fillers as fillers_mod  # noqa: E402  清語助詞
 import voiceprints  # noqa: E402  聲紋
+import version  # noqa: E402  版次
+import engine  # noqa: E402  whisper 的引擎裝的是哪一版
 from bundled import use_bundled_ffmpeg  # noqa: E402
 use_bundled_ffmpeg()
 
@@ -149,6 +152,47 @@ def fmt(s):
 @app.get("/")
 def index():
     return send_from_directory(app.static_folder, "index.html")
+
+
+# 啟動時載入的是哪一版、GitHub 上有沒有更新的。要記啟動當時的：資料夾裡的程式換新了、沒有重開的話，跑的還是舊的
+VERSION = {"ready": False, "checking": True, "running": None, "newer": None}
+
+
+def load_version():
+    """在背景做：git 在慢的電腦上要好幾百毫秒，問 GitHub 沒有網路時會等更久，不能擋住啟動。"""
+    VERSION.update(running=version.read(ROOT), ready=True)
+    VERSION.update(newer=version.newer(ROOT), checking=False)
+
+
+@app.get("/api/version")
+def app_version():
+    """版次、要使用者做的事（重開、再升級一次、有新版）、最近改了什麼。"""
+    #====================================
+    # 跑的是哪一版、資料夾裡是哪一版
+    #====================================
+    running, disk = VERSION["running"], version.read(ROOT)
+    restart = bool(running and disk and running["commit"] != disk["commit"])
+    newer = [] if restart else VERSION["newer"] or []    # 資料夾已經換新時，啟動時查到的「還沒升級到的」不準了
+
+    #====================================
+    # 要使用者做的事，只說一件：升級會連引擎一起換，換引擎也要重開，做了前面的，後面的就一起做到了
+    #====================================
+    update = "update.bat" if sys.platform == "win32" else "./update.sh"
+    notice = ""
+    if newer:
+        notice = f"有新版可以升級（{len(newer)} 項更新）：關掉校對工具，執行 {update}"
+    elif engine.usable(ROOT) and engine.todo(ROOT):
+        notice = f"whisper 的引擎有新版：關掉校對工具，再執行一次 {update}"
+    elif restart:
+        notice = "程式已經更新，關掉校對工具、重新開啟才會用到"
+
+    #====================================
+    # 回傳
+    #====================================
+    installed = engine.server_exe(ROOT).exists()
+    return jsonify({"ready": VERSION["ready"], "checking": VERSION["checking"], "running": running, "label": version.label(running),
+                    "notice": notice, "newer": newer, "recent": version.changes(ROOT, running["commit"]) if running else [],
+                    "engine": (engine.server_version(ROOT) or "舊版") if installed else None})
 
 
 @app.get("/api/projects")
@@ -694,6 +738,7 @@ def prepass(name):
 if __name__ == "__main__":
     # 放在這裡而不是檔案最外層：只是 import（例如跑測試）不該在真的資料位置建資料夾
     seed_meetings(recorder.MEETINGS, ROOT / "demo")
+    threading.Thread(target=load_version, daemon=True).start()
     if "--open" in sys.argv:                         # 啟動捷徑用：伺服器起來後再開瀏覽器，免得先看到連不上
         import webbrowser
         threading.Timer(1.5, lambda: webbrowser.open("http://127.0.0.1:5077/")).start()

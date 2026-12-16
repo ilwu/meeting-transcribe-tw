@@ -26,6 +26,7 @@
     <div class="mt-4 px-4 text-xs font-semibold tracking-wide text-slate-500">會議</div>
     <div id="meetings" class="mt-1 min-h-0 flex-1 space-y-0.5 overflow-auto px-2 pb-3"></div>
     <a href="/record" class="flex items-center gap-2 border-t border-slate-800 px-4 py-3 hover:bg-slate-800"><span class="size-2.5 rounded-full bg-red-500"></span>錄一場會議</a>
+    <div id="version" class="border-t border-slate-800"></div>
   </nav>
 
   <!-- 中欄：逐字稿 -->
@@ -670,5 +671,6 @@ $('#export').addEventListener('click', async ()=>{
 });
 loadProjects().then(pollJobs); loadGl();
 </script>
+<script src="/static/version.js"></script>
 </body>
 </html>

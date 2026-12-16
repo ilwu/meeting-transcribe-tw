@@ -1,4 +1,4 @@
-"""兩個頁面的 JavaScript：語法正確，而且程式裡用 id 去找的元素都存在。"""
+"""兩個頁面的 JavaScript：語法正確，而且程式裡用 id 去找的元素都存在。version.js 是兩頁共用的。"""
 import re
 import shutil
 import subprocess
@@ -22,6 +22,18 @@ def test_script_parses(page, tmp_path):
     js.write_text(page_and_script(page)[1], encoding="utf-8")
     r = subprocess.run(["node", "--check", str(js)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="需要 node")
+def test_shared_script_parses():
+    r = subprocess.run(["node", "--check", str(STATIC / "version.js")], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_both_pages_show_the_version(page):
+    html = (STATIC / page).read_text(encoding="utf-8")
+    assert 'id="version"' in html and '<script src="/static/version.js"></script>' in html
 
 
 @pytest.mark.parametrize("page", PAGES)

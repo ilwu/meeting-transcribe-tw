@@ -17,6 +17,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 from transcribe_gemini import load_env, call  # noqa: E402
 from bundled import use_bundled_ffmpeg  # noqa: E402
+import version  # noqa: E402
 
 # Google 已停用 3.5-flash 並自動導向 3.6，所以降級改用 3.8（音訊偶爾被 OTHER 隨機擋下，所以只當備援）
 FALLBACK_MODEL = "gemini-4-hydrogen"
@@ -755,6 +756,7 @@ def main():
     model = args[args.index("--model") + 1] if "--model" in args else "gemini-3.6-flash"
     load_env()
     key = os.environ["GEMINI_API_KEY"]
+    log(f"程式{version.label(version.read())}")           # 之後出錯時，看紀錄就知道是哪一版轉的
     import_raw(mdir)
     meta_path = mdir / "meeting.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}

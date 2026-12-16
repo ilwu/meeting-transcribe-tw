@@ -51,6 +51,7 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 | `utils/engine.py` | whisper 的引擎（vibe-server）與三個模型：安裝、補齊、換新都是這一支。全部下載、核對 SHA-256 之後才動正式的位置；引擎和講者分離模型要成對，所以先換引擎、新模型最後放，失敗就把舊引擎放回去（`swap()`）。轉錄時 `transcribe_whisper.diarize_model()` 看有哪個模型決定用新舊哪一組。換版只改開頭的常數；裝好的版本記在 `vendor/vibe-server/version.txt` |
 | `update.bat`／`update.sh`、`utils/update.py` | 升級：校對工具開著、或別處有轉錄在跑就不升級（`busy()` 說出原因）；`git pull --ff-only`（使用者的資料都不在 git 裡，不會被動到）；有 `.venv` 時每次都把套件對一次（上次補裝失敗的這裡補得回來）；裝過 whisper 的用剛抓下來的 `engine.py --upgrade` 把引擎換新；最後跑自我檢查。升級當下跑的是舊版的 `update.py`，所以它新增的步驟要再執行一次才會做到，需要時由自我檢查提醒。問本機的校對工具不走 proxy。`update.bat` 的內容包在一個括號區塊裡：cmd 會先把整個區塊讀進記憶體，`git pull` 換掉這個檔也不會執行到一半出錯 |
 | `demo/`、`utils/make_demo_audio.py` | 內附的示範會議（語音合成、內容虛構；來源與授權見 `demo/README.md`）：`劇本.txt` 由 `make_demo_audio.py` 用 Gemini 語音合成成 `source.m4a`，其餘是正式流程的產出。`app.seed_meetings()` 在啟動（`python app.py`，不是 import）而且還沒有 `meetings/` 時把它複製進去，只做一次；先複製到 `meetings.tmp/` 再整包改名，中途被打斷下次會重來。聲紋不會學它的合成聲音（`voiceprints.is_demo()`：資料夾名稱和 `demo/` 裡的相同，或 `meeting.json` 有 `"demo": true`）。README 的截圖（`docs/images/`）拍的就是這一場 |
+| `pipeline/version.py`、`static/version.js` | 版次：第幾個 commit、哪一天，不用人工維護。`app.load_version()` 在啟動時（背景）記下載入的是哪一版、問一次 GitHub 有沒有新的；`/api/version` 給兩個頁面顯示版次、最近的更新（只改文件、測試的 commit 不列，見 `FOR_USERS`）與一句要使用者做的事（升級、再升級一次換引擎、重開）；舊分頁發現後端換版了會請使用者重新整理。`run.log` 第一行、升級、自我檢查也會寫版次 |
 | `pipeline/bundled.py` | `use_bundled_ffmpeg()`：有 `vendor/ffmpeg/bin` 就放到 PATH 最前面；`app.py`、`run.py`、`voiceprints.py` 的入口會呼叫 |
 | `tests/`、`.github/workflows/tests.yml` | 自動測試（pytest）：`conftest.py` 把資料位置導到暫存資料夾，`helpers.py` 做假會議與合成音檔；模型一律用假函式。GitHub Actions 在 Windows 上照 `docs/install.md` 的步驟裝環境後跑同一套測試 |
 | `utils/` | 其他與主流程無關的小工具 |
@@ -88,6 +89,7 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 
 - **語言**：文件、註解、輸出一律繁體中文（台灣用語）。
 - **Windows 編碼**：系統是 cp950，檔案是 UTF-8。`open()`、`read_text()`、`subprocess` 一律指定 `encoding="utf-8"`；遇到 `UnicodeEncodeError: 'cp950'` 就加 `PYTHONUTF8=1`。
+- **commit 的第一行會給使用者看**（校對工具的「最近的更新」、`update.bat` 的「這次更新」）：寫使用者感覺得到的改變，用看得懂的話；實作細節寫在下面的項目裡。
 - **換行**：`.gitattributes` 是 `* text=auto`，repo 內存 LF。用 Python 改檔時注意 `write_text` 在 Windows 會寫成 CRLF；以字串比對做取代時，先把 `\r\n` 正規化。
 - **Windows 上的 gcloud**：參數含中文會讓 `gcloud.cmd` 解析失敗，顯示名稱用英文。
 - **詞彙表**：`glossary.txt` 一行一組，正確寫法在前、括號內寫常見誤辨。合併順序：全域 → 本場 `glossary.txt` → `transcripts/glossary_screen.txt` → `transcripts/glossary_materials.txt`（`run.glossary()`，校對工具的重聽也共用）。Gemini 提示詞整份附上；whisper 的 prompt 只取括號外的詞（避免把誤辨詞教給它）。

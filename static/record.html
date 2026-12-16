@@ -9,6 +9,7 @@
 <body class="min-h-screen bg-slate-50 text-[15px] text-slate-800 antialiased">
 <header class="flex items-center gap-3 bg-slate-900 px-6 py-3 text-white">
   <span class="grid size-7 place-items-center rounded-lg bg-indigo-500 text-xs">校</span><h1 class="font-semibold">會議錄音</h1>
+  <div id="version" class="down"></div>
   <a href="/" class="ml-auto text-sm text-slate-300 hover:text-white">← 逐字稿校對</a>
 </header>
 <main class="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
@@ -171,5 +172,6 @@ $('#items').onclick = async e => { const f = e.target.dataset.fin; if (f) { e.ta
 function alertBox(msg){ const el = $('#msg'); el.innerHTML = `<button class="float-right ml-3 cursor-pointer" onclick="this.parentElement.style.display='none'">✕</button>${esc(msg)}`; el.style.display = 'block'; }
 loadDevices(); poll();
 </script>
+<script src="/static/version.js"></script>
 </body>
 </html>

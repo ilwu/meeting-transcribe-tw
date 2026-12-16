@@ -177,7 +177,8 @@ def main(root=ROOT):
     if new == old:
         print("已經是最新版。")
     else:
-        print("這次更新：")
+        count = lambda rev: git(root, "rev-list", "--count", rev).stdout.strip()
+        print(f"從第 {count(old)} 版升到第 {count(new)} 版，這次更新：")
         for line in git(root, "log", "--format=%s", f"{old}..{new}").stdout.splitlines():
             print("  - " + line)
 

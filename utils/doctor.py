@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 from bundled import use_bundled_ffmpeg  # noqa: E402
 import engine  # noqa: E402
+import version  # noqa: E402
 
 WIN = sys.platform == "win32"
 results = []                                             # (等級, 是否通過, 說明)；等級：必要／建議／選用
@@ -163,6 +164,7 @@ def main():
     #====================================
     # 輸出結論
     #====================================
+    print(f"程式{version.label(version.read(ROOT))}\n")
     mark = {True: "[通過]", False: "[失敗]", None: "[未裝]"}
     for level in ("必要", "建議", "選用"):
         print(level)
