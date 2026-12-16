@@ -19,7 +19,7 @@ from transcribe_gemini import load_env, call  # noqa: E402
 from bundled import use_bundled_ffmpeg  # noqa: E402
 
 # Google 已停用 3.5-flash 並自動導向 3.6，所以降級改用 3.8（音訊偶爾被 OTHER 隨機擋下，所以只當備援）
-FALLBACK_MODEL = "gemini-3.8-flash"
+FALLBACK_MODEL = "gemini-4-hydrogen"
 SINGLE_MAX = 28 * 60          # 28 分鐘以內不切段
 CHUNK = STEP = 1560           # 切段長度（秒），首尾相接不重疊（重疊會在合併時產生重複行；跨段講者靠 whisper 對齊）
 INLINE_MAX = 18_000_000       # 超過改走 Files API

@@ -19,7 +19,7 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT / "pipeline"))
-from run import glossary  # noqa: E402  共用詞彙表讀取
+from run import FALLBACK_MODEL, glossary  # noqa: E402  共用備援模型與詞彙表讀取
 import recorder  # noqa: E402  實體會議錄音
 import notes as notes_mod  # noqa: E402  會議紀錄
 import correct as correct_mod  # noqa: E402  錯字建議
@@ -443,7 +443,7 @@ def _relisten(name, sid):
     body = {"contents": [{"role": "user", "parts": [
         {"inline_data": {"mime_type": "audio/m4a", "data": data}}, {"text": prompt}]}]}
     text, model, dt, resp, error = "", "", 0, {}, ""
-    for model in ("gemini-3.6-flash", "gemini-3.8-flash"):
+    for model in ("gemini-3.6-flash", FALLBACK_MODEL):
         try:
             resp, dt = call(model, body, key)
         except OSError as e:                 # 連線中斷、逾時

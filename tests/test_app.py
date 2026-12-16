@@ -7,7 +7,9 @@ import pytest
 
 import app
 import recorder
-from helpers import read_project, seg, write_meeting
+import run
+import transcribe_gemini
+from helpers import make_audio, needs_ffmpeg, read_project, seg, write_meeting
 
 ME, EVIL = "http://127.0.0.1:5077", "https://evil.example"
 SAME = {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors"}
@@ -306,3 +308,34 @@ def test_notes_markdown_comes_from_notes_json(client, data_root):
     (d / "notes.json").write_text(json.dumps({"title": "週會", "summary": "摘要", "_meta": {"template": "general"}}, ensure_ascii=False),
                                   encoding="utf-8")
     assert client.get(f"/api/project/{d.name}/notes/md").get_json()["text"].startswith("# 週會")
+
+
+#------------------------------------------------------------------------
+# 重聽一行
+#------------------------------------------------------------------------
+
+@needs_ffmpeg
+def test_relisten_asks_the_fallback_model_when_the_main_one_refuses(client, data_root, monkeypatch):
+    #====================================
+    # 準備：主模型把音訊擋下，換下一個模型才有答案
+    #====================================
+    d = write_meeting(data_root, "2026-01-05_週會", ["聽錯的字"])
+    make_audio(d / "audio" / "16k.m4a", ("tone", 12))
+    asked = []
+
+    def fake_call(model, body, key):
+        asked.append(model)
+        if len(asked) == 1:
+            return {"promptFeedback": {"blockReason": "OTHER"}}, 0
+        return {"candidates": [{"content": {"parts": [{"text": "聽對的字"}]}}]}, 0
+    monkeypatch.setattr(transcribe_gemini, "call", fake_call)
+    monkeypatch.setattr(transcribe_gemini, "load_env", lambda: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "key")
+
+    #====================================
+    # 重聽：備援和轉錄主流程用的是同一個，答案存成建議
+    #====================================
+    r = client.post(f"/api/project/{d.name}/relisten/0", json={}).get_json()
+    assert asked == ["gemini-3.6-flash", run.FALLBACK_MODEL]
+    assert r["suggestion"] == "聽對的字"
+    assert read_project(d)["segments"][0]["llm_suggestion"] == "聽對的字"
