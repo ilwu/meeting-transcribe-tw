@@ -35,6 +35,26 @@ def test_check_reports_problems(resp, speech_sec, expect):
     assert expect in run.check(resp, speech_sec)[1]
 
 
+@pytest.mark.parametrize("replies, want, why", [
+    (['[{"glossary": ["甲"]}]', '{"glossary": ["甲"]}'], {"glossary": ["甲"]}, "回了清單：再問一次"),
+    (['{"glossary": [', '{"glossary": ["甲"]}'], {"glossary": ["甲"]}, "JSON 斷在一半：再問一次"),
+    (['[]', '"甲"', '[1]'], None, "每次都不對：當成沒有結果，不讓整場轉錄停下來"),
+])
+def test_json_replies_must_be_objects(monkeypatch, replies, want, why):
+    #====================================
+    # 準備：模型換成假的，照順序回這幾句；重試前不用真的等
+    #====================================
+    left = list(replies)
+    monkeypatch.setattr(run, "call", lambda model, body, key: (response(left.pop(0)), 0))
+    monkeypatch.setattr(run.time, "sleep", lambda sec: None)
+
+    #====================================
+    # 拿到物件就停，不多問
+    #====================================
+    assert run.gemini_text([{"text": "題目"}], "key", as_json=True) == want, why
+    assert left == []
+
+
 #------------------------------------------------------------------------
 # 整理直接丟進資料夾的原始檔
 #------------------------------------------------------------------------

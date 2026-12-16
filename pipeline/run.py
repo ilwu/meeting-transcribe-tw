@@ -72,7 +72,7 @@ MATERIAL_PROMPT = "以下是會議相關資料的文字。請整理出會議中�
 
 
 def gemini_text(parts, key, as_json=False):
-    """一般文字（或 JSON）輸出的 Gemini 呼叫（主模型試兩次再降級），失敗回傳空字串／None。"""
+    """一般文字（或 JSON 物件）輸出的 Gemini 呼叫（主模型試兩次再降級），失敗回傳空字串／None。"""
     body = {"contents": [{"role": "user", "parts": parts}]}
     if as_json:
         body["generationConfig"] = {"responseMimeType": "application/json"}
@@ -86,9 +86,13 @@ def gemini_text(parts, key, as_json=False):
             if not as_json:
                 return text.strip()
             try:
-                return json.loads(text)
+                result = json.loads(text)
             except ValueError:
-                log(f"{m} 回傳的 JSON 無法解析，重試")
+                result = None
+            # 提示詞要的都是物件；模型偶爾會回成清單，呼叫端取不到欄位，所以和解析失敗一樣重問
+            if isinstance(result, dict):
+                return result
+            log(f"{m} 回傳的 JSON 不完整或格式不對，重試")
         time.sleep(10)
     return None if as_json else ""
 
