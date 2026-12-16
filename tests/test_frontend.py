@@ -33,6 +33,15 @@ def test_every_element_the_script_looks_up_exists(page):
     assert sorted(i for i in ids if f'id="{i}"' not in html) == []
 
 
+def test_row_buttons_do_not_move_the_text():
+    # 逐字稿的功能鈕疊在每行的右上角、不佔高度。出現或收起會改變行高的話，按下滑鼠時別行的按鈕收起來、版面移動，
+    # 放開時已經不在按鈕上，按了沒有反應、只選到那一行
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    rules = re.findall(r"\.row[^{},]*\.actions\{([^{}]*)\}", css)
+    assert any("position:absolute" in r and "visibility:hidden" in r for r in rules)
+    assert any("visibility:visible" in r for r in rules)
+
+
 def test_pages_load_the_shared_stylesheet():
     for page in PAGES:
         assert '<link rel="stylesheet" href="/static/app.css">' in page_and_script(page)[0]

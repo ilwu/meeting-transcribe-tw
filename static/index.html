@@ -304,15 +304,17 @@ function rowHtml(s){
   return `<div class="row ${s.status} ${s.flag||''}" data-id="${s.id}">
     <div class="time" title="播放這行">${fmt(s.start)}</div>
     <div class="min-w-0">
-      <div class="mb-0.5 px-2 text-xs font-semibold ${SPK_TEXT[spkIdx(s.speaker)]}">${esc(spkName(s.speaker))}${suspect}${s.status==='accepted'?' <span class="font-normal text-emerald-600">✓</span>':''}</div>
-      ${shot}<textarea data-act="text" rows="1">${esc(s.text)}</textarea>${orig}${wh}${fixes}${sug}
-      <div class="actions">
-        <button data-act="play" class="btn btn-xs">▶ 播放</button>
-        <button data-act="accept" class="btn btn-xs bg-emerald-600 text-white ring-emerald-600 hover:bg-emerald-500">✓ 接受</button>
-        <button data-act="revert" class="btn btn-xs">↺ 還原</button>
-        <button data-act="llm" class="btn btn-xs">✨ LLM 重聽</button>
-        <select data-act="speaker" class="ml-auto rounded-md bg-white px-2 py-0.5 text-xs ring-1 ring-slate-200">${labels.map(l=>`<option value="${esc(l)}" ${l===s.speaker?'selected':''}>講者：${esc(spkName(l))}</option>`).join('')}</select>
+      <div class="head">
+        <div class="font-semibold ${SPK_TEXT[spkIdx(s.speaker)]}">${esc(spkName(s.speaker))}${suspect}${s.status==='accepted'?' <span class="font-normal text-emerald-600">✓</span>':''}</div>
+        <div class="actions">
+          <button data-act="play" class="btn btn-xs" title="播放這行（Ctrl+空白）">▶<span class="lbl">播放</span></button>
+          <button data-act="accept" class="btn btn-xs bg-emerald-600 text-white ring-emerald-600 hover:bg-emerald-500" title="接受，到下一行（Ctrl+Enter）">✓<span class="lbl">接受</span></button>
+          <button data-act="revert" class="btn btn-xs" title="還原成原始文字">↺<span class="lbl">還原</span></button>
+          <button data-act="llm" class="btn btn-xs" title="請 Gemini 重聽這行（Ctrl+L）">✨<span class="lbl">LLM 重聽</span></button>
+          <select data-act="speaker" title="改這一行的講者">${labels.map(l=>`<option value="${esc(l)}" ${l===s.speaker?'selected':''}>講者：${esc(spkName(l))}</option>`).join('')}</select>
+        </div>
       </div>
+      ${shot}<textarea data-act="text" rows="1">${esc(s.text)}</textarea>${orig}${wh}${fixes}${sug}
     </div>
   </div>`;
 }
@@ -337,9 +339,11 @@ function playSeg(id){
   $('#nowPlaying').textContent = `播放 ${fmt(s.start)} – ${fmt(s.end)}  ${spkName(s.speaker)}`;
 }
 audio.addEventListener('timeupdate', ()=>{ if (stopAt!=null && audio.currentTime >= stopAt){ audio.pause(); stopAt=null; } });
-function focusRow(id){
+// scroll=false：滑鼠點的時候用。按下的瞬間就會進到這裡，這時捲動的話，放開滑鼠就不在原本的按鈕上了，瀏覽器不算點到按鈕
+function focusRow(id, scroll=true){
   document.querySelectorAll('.row.focus').forEach(r=>r.classList.remove('focus'));
   const el = rowEl(id); if(!el) return; el.classList.add('focus'); focusId = id;
+  if (!scroll) return;
   const r = el.getBoundingClientRect(), b = scroller.getBoundingClientRect();
   if (r.top < b.top + 8 || r.bottom > b.bottom - 8) el.scrollIntoView({block:'center'});
 }
@@ -359,6 +363,8 @@ async function flushPendingSave(id){
   const ta = rowEl(id)?.querySelector('textarea[data-act=text]'); if (ta) await saveSeg(id, {text:ta.value}, true);
 }
 async function accept(id){ await flushPendingSave(id); await saveSeg(id, {status:'accepted'}, true); refreshRow(id); }
+// 接受後到下一行。存檔要一點時間，這段時間使用者已經點了別行的話就留在那裡，不拉回來
+async function acceptAndNext(id){ await accept(id); if (focusId !== id) return null; const n = nextVisible(id, 1); focusRow(n); return n; }
 async function revert(id){ cancelPendingSave(id); const s=seg(id); await saveSeg(id, {text:s.text_orig, status:'pending', llm_suggestion:''}, true); refreshRow(id); }
 function refreshRow(id){ const el=rowEl(id); if(!el) return; el.outerHTML = rowHtml(seg(id)); rowEl(id).querySelectorAll('textarea').forEach(autosize); if(focusId===id) rowEl(id).classList.add('focus'); }
 async function llm(id){
@@ -370,15 +376,15 @@ async function llm(id){
 }
 
 $('#list').addEventListener('click', async e=>{
-  const row = e.target.closest('.row'); if(!row) return; const id = +row.dataset.id; const act = e.target.dataset.act;
+  const row = e.target.closest('.row'); if(!row) return; const id = +row.dataset.id; const act = e.target.closest('[data-act]')?.dataset.act;
+  focusRow(id, false);
   if (e.target.classList.contains('time') || act==='play') return playSeg(id);
-  if (act==='accept') { await accept(id); focusRow(nextVisible(id, 1)); return; }
+  if (act==='accept') return acceptAndNext(id);
   if (act==='revert') return revert(id);
   if (act==='llm') return llm(id);
   if (act==='adopt') { cancelPendingSave(id); const s=seg(id); await saveSeg(id, {text:s.llm_suggestion, status:'edited'}, true); refreshRow(id); return; }
   if (act==='fix') { await flushPendingSave(id); return applyFix(id, e.target.dataset); }
   if (act==='dismiss') { await flushPendingSave(id); await saveSeg(id, {llm_suggestion:''}, true); refreshRow(id); return; }
-  focusRow(id);
 });
 $('#list').addEventListener('input', e=>{
   if (e.target.dataset.act!=='text') return; autosize(e.target);
@@ -389,12 +395,12 @@ $('#list').addEventListener('change', e=>{
   if (e.target.dataset.act!=='speaker') return; const id = +e.target.closest('.row').dataset.id;
   saveSeg(id, {speaker:e.target.value}, true).then(()=>{ refreshRow(id); renderSpeakers(); });
 });
-$('#list').addEventListener('focusin', e=>{ const row=e.target.closest('.row'); if(row) focusRow(+row.dataset.id); });
+$('#list').addEventListener('focusin', e=>{ const row=e.target.closest('.row'); if(row) focusRow(+row.dataset.id, false); });
 
 document.addEventListener('keydown', e=>{
   if (focusId==null) return;
   if (e.ctrlKey && e.code==='Space') { e.preventDefault(); if (!audio.paused && rowEl(focusId)?.classList.contains('playing')) audio.pause(); else playSeg(focusId); }
-  else if (e.ctrlKey && e.key==='Enter') { e.preventDefault(); const id=focusId; accept(id).then(()=>{ const n=nextVisible(id,1); focusRow(n); rowEl(n)?.querySelector('textarea')?.focus(); }); }
+  else if (e.ctrlKey && e.key==='Enter') { e.preventDefault(); acceptAndNext(focusId).then(n=>{ if (n!=null) rowEl(n)?.querySelector('textarea')?.focus(); }); }
   else if (e.altKey && e.key==='ArrowDown') { e.preventDefault(); const n=nextVisible(focusId,1); focusRow(n); rowEl(n)?.querySelector('textarea')?.focus(); }
   else if (e.altKey && e.key==='ArrowUp') { e.preventDefault(); const n=nextVisible(focusId,-1); focusRow(n); rowEl(n)?.querySelector('textarea')?.focus(); }
   else if (e.ctrlKey && (e.key==='l' || e.key==='L')) { e.preventDefault(); llm(focusId); }

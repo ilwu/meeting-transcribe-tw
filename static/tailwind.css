@@ -32,9 +32,15 @@
   .row.playing .time { @apply font-semibold text-indigo-600; }
   .row textarea { @apply min-h-8 w-full resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-2 py-1 leading-relaxed [field-sizing:content] focus:outline-none; }
   .row.focus textarea, .row textarea:focus { @apply border-indigo-300 bg-white; }
-  /* 按鈕只在滑過或選到的那一行出現，其他行保持像文件一樣乾淨 */
-  .row .actions { @apply mt-2 hidden flex-wrap items-center gap-1.5; }
-  .row:hover .actions, .row.focus .actions { @apply flex; }
+  /* 按鈕只在滑過或選到的那一行看得見，其他行保持像文件一樣乾淨。疊在講者名字那一排的右邊、不佔高度：
+     按鈕出現、收起會推動下面的行的話，按下滑鼠的瞬間版面就移動，放開時已經不在按鈕上，按了只會選到那一行。
+     中間欄窄的時候只留圖示，蓋住講者名字也沒關係，下拉選單裡有 */
+  .row .head { @apply @container relative mb-0.5 flex h-6 items-center px-2 text-xs; }
+  .row .actions { @apply invisible absolute inset-y-0 right-0 flex items-center gap-1.5 rounded-md whitespace-nowrap @max-md:gap-1 @max-md:bg-indigo-50; }
+  .row:hover .actions, .row.focus .actions { @apply visible; }
+  .row .actions .btn { @apply gap-1; }
+  .row .actions .lbl { @apply @max-md:hidden; }
+  .row .actions select { @apply max-w-40 rounded-md bg-white px-2 py-0.5 text-xs ring-1 ring-slate-200 @max-md:max-w-20 @max-md:px-1; }
   .sub { @apply mt-1 px-2 text-xs whitespace-pre-wrap text-slate-500; }
   .sub.orig { @apply text-slate-400 line-through decoration-slate-300; }
   .fix { @apply mt-1.5 flex flex-wrap items-center gap-2 px-2 text-xs; }
