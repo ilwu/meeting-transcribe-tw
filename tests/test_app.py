@@ -1,5 +1,7 @@
 """校對工具的 API：只接受自己頁面的請求、會議清單、搜尋、改逐字稿、匯出、錯字建議、清語助詞。"""
 import json
+import os
+from pathlib import Path
 
 import pytest
 
@@ -148,6 +150,32 @@ def test_search_sees_edits_immediately(client, data_root):
     assert client.get("/api/search", query_string={"q": "原本"}).get_json()["total"] == 1
     client.post(f"/api/project/{d.name}/segment/0", json={"text": "改過的字"})
     assert client.get("/api/search", query_string={"q": "改過"}).get_json()["total"] == 1
+
+
+def test_edits_show_up_even_when_the_file_time_does_not_change(client, data_root, monkeypatch):
+    #====================================
+    # 準備：搜尋與會議清單都先讀過一次；存檔後把修改時間改回原本的，模擬時間精度較粗的電腦
+    #====================================
+    d = write_meeting(data_root, "2026-01-05_週會", ["原本的字"])
+    f = d / "project.json"
+    before = f.stat().st_mtime_ns
+    assert client.get("/api/search", query_string={"q": "原本"}).get_json()["total"] == 1
+    assert client.get("/api/projects/overview").get_json()[0]["done"] == 0
+    write_text = Path.write_text
+
+    def same_time(self, *args, **kw):
+        n = write_text(self, *args, **kw)
+        os.utime(self, ns=(before, before))
+        return n
+    monkeypatch.setattr(Path, "write_text", same_time)
+
+    #====================================
+    # 改一行字：兩邊都要看得到
+    #====================================
+    client.post(f"/api/project/{d.name}/segment/0", json={"text": "改過的字"})
+    assert f.stat().st_mtime_ns == before
+    assert client.get("/api/search", query_string={"q": "改過"}).get_json()["total"] == 1
+    assert client.get("/api/projects/overview").get_json()[0]["done"] == 1
 
 
 #------------------------------------------------------------------------

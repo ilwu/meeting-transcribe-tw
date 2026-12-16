@@ -125,7 +125,17 @@ def load(name):
 
 
 def save(name, p):
-    (pdir(name) / "project.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+    #====================================
+    # 寫入
+    #====================================
+    d = pdir(name)
+    (d / "project.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    #====================================
+    # 丟掉這一場的快取：修改時間的精度有限，存檔和上一次讀取隔太近時時間會一樣，快取分不出內容變了
+    #====================================
+    _overview_cache.pop(d, None)
+    _search_cache.pop(d, None)
 
 
 def spk_name(p, label):
