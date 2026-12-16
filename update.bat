@@ -1,5 +1,5 @@
 @echo off
-REM Update to the latest version: git pull, reinstall packages if the list changed, run the self-check.
+REM Update to the latest version: git pull, check packages, replace the whisper engine if outdated, run the self-check.
 cd /d "%~dp0"
 REM cmd reads a parenthesized block into memory before running it,
 REM so nothing breaks when git pull replaces this file while it is running.

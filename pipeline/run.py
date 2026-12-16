@@ -67,7 +67,7 @@ glossary：畫面上出現、會議中可能被口頭提到的專有名詞——
 - 排除與會議內容無關的介面元素：瀏覽器分頁與書籤、作業系統工作列與通知、天氣、股價、聊天軟體、檔案總管的一般資料夾名稱。
 - 只列實際出現的詞，不要解釋、不要編造。
 
-timeline：每張圖一筆，desc 用一句繁體中文說明畫面主要在顯示什麼（例如「ERP 的 PC510 生產掃描紀錄查詢畫面，篩選大登分廠」「簡報：作業總表（二）繳庫到出貨」），
+timeline：每張圖一筆，desc 用一句繁體中文說明畫面主要在顯示什麼（例如「ERP 的 AB123 生產掃描紀錄查詢畫面，篩選一廠」「簡報：作業總表（二）繳庫到出貨」），
 要寫出畫面上的程式代碼、單據或頁面標題；與前一張相同的畫面寫「同上」。"""
 MATERIAL_PROMPT = "以下是會議相關資料的文字。請整理出會議中可能被口頭提到的專有名詞：程式代碼、作業名稱、系統名稱、部門與職稱、地點、人名。" + GL_RULE
 
@@ -347,7 +347,7 @@ def screen_analysis(mdir, meta, key, force, batch=60):
     """有畫面的會議：抽關鍵畫面（畫面切換點 + 每 2 分鐘一張），請 Gemini 同時產出
     畫面詞彙表（transcripts/glossary_screen.txt）與畫面時間軸（transcripts/screen_timeline.json）。
     畫面來自 screen.*（另外放進來的錄影，時間換算成錄音的時間）或 source.* 本身。
-    實測（docs/design.md）：比整段影片直接送 Gemini 便宜 3.5 倍且更準。截圖留在 frames/，校對工具與筆記會用到。"""
+    實測比整段影片直接送 Gemini 便宜 3.5 倍且更準。截圖留在 frames/，校對工具與筆記會用到。"""
     out, tl_out = mdir / "transcripts/glossary_screen.txt", mdir / "transcripts/screen_timeline.json"
     separate = screen_file(mdir)
     src = separate or source_file(mdir)
@@ -707,15 +707,27 @@ def transcribe_part(path, prefix, model, gl, key, force):
     return None
 
 
+def whisper_terms(gl):
+    """詞彙表裡給 whisper 當提示的詞：只要正確寫法，去掉括號裡的誤辨說明與行首的類別（例如「人名：」）。"""
+    #====================================
+    # 去掉括號與類別（冒號在前 12 個字裡的才是類別）
+    #====================================
+    lines = re.sub(r"（[^）]*）", "", gl).splitlines()
+    lines = [l.split("：", 1)[1] if "：" in l[:12] else l for l in lines]
+
+    #====================================
+    # 拆成一個一個詞
+    #====================================
+    return [t.strip() for l in lines for t in re.split("[、：，,]", l) if t.strip()]
+
+
 def run_whisper(mdir, audio, gl, force):
     prefix = mdir / "transcripts/whisper-turbo"
     out = Path(str(prefix) + ".json")
     if out.exists() and not force:
         log("已有 whisper-turbo.json，跳過")
         return out
-    # whisper 的 prompt 只放正確詞彙（去掉括號裡的誤辨說明），太長會被截掉
-    terms = [t.strip() for t in re.split(r"[、\n：，,]", re.sub(r"（[^）]*）", "", gl)) if t.strip()]
-    hint = "以下是繁體中文的會議錄音。" + "、".join(t for t in terms if t not in ("人名", "OA 串接相關"))
+    hint = "以下是繁體中文的會議錄音。" + "、".join(whisper_terms(gl))      # 太長會被截掉
     log("whisper（vibe-server，內顯）開始")
     t0 = time.time()
     r = subprocess.run([sys.executable, str(HERE / "transcribe_whisper.py"), str(audio), str(WHISPER_MODEL), str(prefix),

@@ -129,7 +129,7 @@ def main():
     if not todo:
         add("選用", True, f"whisper（vibe-server {engine.VERSION} 與 3 個模型）；顯示卡：{gpus()}")
     elif engine.usable(ROOT):
-        add("選用", False, "whisper 可以用，但引擎有新版（講者分離從最多 4 人變成最多 8 人）："
+        add("選用", False, "whisper 可以用，但引擎有新版："
             + ("再執行一次 update.bat" if WIN else "再執行一次 ./update.sh") + " 就會換")
     elif len(todo) == len(engine.MODELS) + 1:
         add("選用", None, f"whisper 未安裝（轉錄只用 Gemini，沒有可疑行標示）；顯示卡：{gpus()}")

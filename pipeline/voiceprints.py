@@ -5,7 +5,7 @@
 
 - 引擎：sherpa-onnx + 3D-Speaker ERes2Net（中文，CPU）；聲紋是 192 個數字，不是錄音。
 - 資料庫：repo 根目錄 voiceprints.json（含同事的聲音特徵，不進 git，刪掉這個檔即全部清除）。
-- 相似度 ≥ 0.75 自動帶入、0.6～0.75 只列建議；每人最多 30 份、少於 8 秒不學：依 14 場會議的實驗（docs/design.md）。
+- 相似度 ≥ 0.75 自動帶入、0.6～0.75 只列建議；每人最多 30 份、少於 8 秒不學：依 14 場會議的實驗。
 - 每組聲紋只用「和平均相似度 ≥ 0.6」的段落，避免講者標籤混到別人時把別人的聲音一起學進去。
 """
 import json, subprocess, sys
@@ -144,7 +144,7 @@ def enroll(mdir, p, label, name, prints=None):
     # 檢查是不是更像別人
     #====================================
     # 錯的樣本比門檻更危險：A 的聲音存在 B 名下，之後 A 被切成兩位講者時，其中一位會被很有把握地
-    # 自動標成 B（依據見 docs/design.md），所以寧可不學
+    # 自動標成 B，所以寧可不學
     def best(refs):
         refs = [x for x in refs if x["meeting"] != mdir.name]
         return max((float(np.array(x["emb"]) @ pr["emb"]) for x in refs), default=0.0)

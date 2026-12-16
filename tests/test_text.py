@@ -38,7 +38,7 @@ def test_cer():
     ("什麼啊？", "什麼？"),
     ("呃……這個欄位要改。", "這個欄位要改。"),
     ("欸你看這邊。", "你看這邊。"),
-    ("PC507 嗯 要先送簽。", "PC507 要先送簽。"),
+    ("AB123 嗯 要先送簽。", "AB123 要先送簽。"),
 ])
 def test_clean_rules(src, want):
     assert fillers.clean_rules(src) == want
@@ -60,7 +60,7 @@ def test_clean_rules(src, want):
     ("主要的流程是這樣", "流程是這樣", False),
     ("我們先存檔然後送簽", "我們先存檔再送簽", False),                 # 改字
     ("我們先存檔", "我們先存檔，", False),                             # 加字
-    ("PC507 要送簽", "要送簽", False),                                 # 英數字不能刪
+    ("AB123 要送簽", "要送簽", False),                                 # 英數字不能刪
     ("就是就是就是好", "好", False),                                   # 刪太多
     ("好", "", False),
 ])
@@ -76,7 +76,7 @@ def test_clean_applies_only_valid_model_output_to_pending_rows(monkeypatch, tmp_
         seg(0, "嗯，那個我覺得就是要先送簽。"),
         seg(1, "那個表單要先存檔，然後送簽。"),
         seg(2, "好啊，那就這樣。", status="accepted"),
-        seg(3, "我們我們先看 PC507 的畫面。"),
+        seg(3, "我們我們先看 AB123 的畫面。"),
     ]}
     sent = []
 
@@ -85,7 +85,7 @@ def test_clean_applies_only_valid_model_output_to_pending_rows(monkeypatch, tmp_
         return {"lines": [
             {"segment": 0, "text": "我覺得要先送簽。"},
             {"segment": 1, "text": "表單要先存檔，再送簽。"},          # 改了字，不能採用
-            {"segment": 3, "text": "我們先看 PC507 的畫面。"},
+            {"segment": 3, "text": "我們先看 AB123 的畫面。"},
             {"segment": 99, "text": "不存在的行"},
         ]}
     monkeypatch.setattr(fillers, "gemini_text", fake_model)
@@ -105,7 +105,7 @@ def test_clean_applies_only_valid_model_output_to_pending_rows(monkeypatch, tmp_
     # 只採用「只刪贅詞」的結果
     #====================================
     assert out[0] == ("嗯，那個我覺得就是要先送簽。", "我覺得要先送簽。")
-    assert out[3][1] == "我們先看 PC507 的畫面。"
+    assert out[3][1] == "我們先看 AB123 的畫面。"
     assert 1 not in out                                   # 模型改了字，規則也沒東西可刪，這行不動
 
 
