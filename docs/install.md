@@ -12,7 +12,7 @@
 
 - **不用、也不要求管理員權限**。所有東西裝在專案資料夾或使用者目錄；不改系統層級的設定（系統 PATH、需要管理員的登錄機碼）。uv 安裝器會改「使用者」PATH，這可以。
 - **金鑰不經過對話**：不要請使用者把金鑰貼給你，不要讀出、印出、檢查 `.env` 的內容。金鑰由使用者自己打開 `.env` 填；你只用 `doctor.py` 判斷填好沒（它不會印出金鑰）。
-- **只用這份列出的網址與版本**。有列 SHA-256 的檔案，下載後要核對；不一致就停下來告訴使用者，不要改用別的來源。
+- **只用這份與 `utils/engine.py` 列出的網址與版本**。有列 SHA-256 的檔案，下載後要核對；不一致就停下來告訴使用者，不要改用別的來源。
 - **已經有的就跳過**（重裝、補裝、裝到一半重來時）：`.venv`、`.env`、`glossary.txt`、`vendor/` 裡已核對過的檔案都不要刪掉重建。不要動 `meetings/`、`glossary.txt`、`voiceprints.json` 裡已經有的東西。
 - **不要 commit、不要 push**：安裝和日常使用都不需要改 repo；協作者帳號可能有寫入權限，推上去會改到大家的版本。要更新程式用 `git pull`。
 - 回報用繁體中文。
@@ -27,12 +27,12 @@
 
    | 元件 | 用途 | 代價 |
    |---|---|---|
-   | whisper | 本機第二個轉錄引擎：標出「可疑行」（兩個引擎差很多的行）、校正時間、長會議跨段的講者對齊 | 下載約 1.8 GB；需要顯示卡（Intel 內顯也可以），只有 CPU 會比即時還慢，不建議 |
+   | whisper | 本機第二個轉錄引擎：標出「可疑行」（兩個引擎差很多的行）、校正時間、長會議跨段的講者對齊 | 下載約 1.9 GB；需要顯示卡（Intel 內顯也可以），只有 CPU 會比即時還慢，不建議 |
    | 聲紋 | 替講者取名一次，之後的會議自動帶入名字 | 約 40 MB，CPU 即可 |
 
 3. **手上有沒有別人給的 `glossary.txt`**（公司名、系統名、人名的詞彙表）。
 
-同時告訴使用者會裝哪些東西、大約多久：只裝必要的約 5 分鐘（要下載 Python 約 20 MB、ffmpeg 約 115 MB）；加 whisper 要多下載約 1.8 GB。
+同時告訴使用者會裝哪些東西、大約多久：只裝必要的約 5 分鐘（要下載 Python 約 20 MB、ffmpeg 約 115 MB）；加 whisper 要多下載約 1.9 GB。
 
 ## 1. 取得程式
 
@@ -83,38 +83,28 @@ $z.Dispose(); Remove-Item $zip
 
 ## 5. 選用元件（照第 0 節的回答）
 
-每個檔案都照這個模式下載並核對（`--create-dirs` 會自動建好 `vendor\...` 底下還不存在的資料夾；macOS／Linux 用 `curl` 與 `shasum -a 256`）：
-
-```powershell
-function Get-Verified($url, $dest, $sha) {
-  curl.exe -L --fail --create-dirs -o $dest $url
-  if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $sha.ToUpper()) { Remove-Item $dest; throw "SHA-256 不符，停止：$dest" }
-}
-```
-
 ### whisper
 
-| 檔案 | 下載 | 放到 | SHA-256 |
-|---|---|---|---|
-| vibe-server（Windows） | https://github.com/thewh1teagle/vibe/releases/download/server-v0.6.10/vibe-server-windows-amd64-with-ffmpeg.zip | 下載到 `$env:TEMP`，核對後 `Expand-Archive <zip> -DestinationPath "$PWD\vendor\vibe-server"`（壓縮檔裡直接是 `vibe-server.exe` 和 `ffmpeg.exe`，沒有外層資料夾），解完刪掉壓縮檔 | `f5193e9407acf8f963983e4c1eaf37e40664d71657c25476d72b218a8a8db9e9` |
-| whisper 模型 | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin | `vendor/models/` | `1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69` |
-| 講者分離模型 | https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2/resolve/main/diar_streaming_sortformer_4spk-v2.q8_0.gguf | `vendor/models/` | `0679cfeb1ce356d0dea9470b31274f4bfc7eb927497d82005483770666da998a` |
-| VAD 模型 | https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin | `vendor/models/` | `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` |
+用 `.venv` 的 Python 執行 `utils/engine.py`。它會下載 vibe-server 與三個模型（whisper large-v3-turbo、Silero VAD、Nemotron 講者分離，共約 1.9 GB）、核對 SHA-256、放進 `vendor/`；網址、版本與檢查碼都寫在那支程式開頭。
 
-macOS／Linux 的 vibe-server 從同一個發行頁 `https://github.com/thewh1teagle/vibe/releases/download/server-v0.6.10/<檔名>` 下載，放成 `vendor/vibe-server/vibe-server` 並 `chmod +x`（這兩個平台還沒實測過，裝完告訴使用者）：
-
-| 平台 | 檔名 | SHA-256 |
-|---|---|---|
-| macOS Apple Silicon | `vibe-server-darwin-arm64-with-ffmpeg.tar.gz` | `faae324da3c01069d7af76eefaa72063dc066386e1c1c13ba3f42e7488aa3614` |
-| macOS Intel | `vibe-server-darwin-amd64-with-ffmpeg.tar.gz` | `421bb1dc5a618e1d1336d4ca06e56f5b1f3a3ec48c709c21f4e346906fa233e9` |
-| Linux x86_64 | `vibe-server-linux-amd64` | `c6fa295d59f30799dfcc3ab466ff4efd6ce407e1ea36c218b180d3c7c18a2719` |
-| Linux ARM64 | `vibe-server-linux-arm64` | `00fdfebae44aa33314c1edcf66c27e2a0795afc77b3fa1bd1bb3f7c0ff83da92` |
+- 要好幾分鐘：在工具裡執行時把逾時設長，或放背景等它結束。已經有的檔案會跳過，中斷了再執行一次就好。
+- 結束碼不是 0：把它印出的原因告訴使用者。SHA-256 不符時它不會使用下載的檔案，不要改用別的來源。
+- macOS／Linux 的 vibe-server 還沒實測過，裝完告訴使用者。
 
 ### 聲紋
 
 1. `uv pip install --python .venv sherpa-onnx==1.13.7`
 2. 下載 https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_200k_sv_zh-cn_16k-common.onnx
-   到 `vendor/models/spk/`，SHA-256 `78d4730ad5a6dc1ed86914e2d76c796c6bfc6852f558dd1cbb9b16abd3c3f672`。
+   到 `vendor/models/spk/`（資料夾不存在就先建），SHA-256 `78d4730ad5a6dc1ed86914e2d76c796c6bfc6852f558dd1cbb9b16abd3c3f672`。核對不一致就刪掉、停下來告訴使用者：
+
+   ```powershell
+   function Get-Verified($url, $dest, $sha) {
+     curl.exe -L --fail --create-dirs -o $dest $url
+     if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $sha.ToUpper()) { Remove-Item $dest; throw "SHA-256 不符，停止：$dest" }
+   }
+   ```
+
+   macOS／Linux 用 `curl` 與 `shasum -a 256`。
 
 ## 6. 檢查與啟動
 
@@ -128,7 +118,7 @@ macOS／Linux 的 vibe-server 從同一個發行頁 `https://github.com/thewh1te
 ## 7. 交代使用者
 
 - **以後啟動**：雙擊專案資料夾裡的 `start.bat`（macOS／Linux 執行 `start.sh`）。黑色視窗開著時工具才能用，關掉視窗就停止。
-- **以後升級**：先關掉校對工具的黑色視窗，雙擊 `update.bat`（macOS／Linux 執行 `./update.sh`）：抓最新版、確認套件齊全、跑自我檢查；會議、詞彙表、聲紋、`.env` 不會被動到。升級完再用 `start.bat` 開。也可以請 Claude Code「升級」。
+- **以後升級**：先關掉校對工具的黑色視窗，雙擊 `update.bat`（macOS／Linux 執行 `./update.sh`）：抓最新版、確認套件齊全、whisper 的引擎有新版就換、跑自我檢查；會議、詞彙表、聲紋、`.env` 不會被動到。升級完再用 `start.bat` 開。也可以請 Claude Code「升級」。
 - **先試示範會議**：左欄的「產品週會（示範）」已經轉好了，可以直接聽、改字、看會議紀錄；不想要就把 `meetings/` 裡那個資料夾刪掉，不會再出現。
 - **第一場會議**：校對工具左欄最下面「錄一場會議」可以直接錄（只支援 Windows；線上會議對方的聲音也會一起錄，不用另外設定）；Teams 錄影則是在專案資料夾的 `meetings/`（第一次啟動時自動建立）底下建一個「日期_標題」資料夾（例如 `2026-10-27_週會`），把錄影（和 .vtt 字幕、簡報 PDF）放進去，左欄「處理中」就會出現，按「開始轉錄」。
 - **詞彙表**：`glossary.txt` 越完整轉錄越準，格式參考 `glossary.example.txt`。
@@ -139,7 +129,7 @@ macOS／Linux 的 vibe-server 從同一個發行頁 `https://github.com/thewh1te
 1. 用 `.venv` 的 Python 執行 `utils/update.py`（不要執行 `update.bat`：它最後會停在「按任意鍵」等人按）。
 2. 它說校對工具還開著、正在錄音或轉錄：轉告使用者，等他關掉或等它跑完，再執行一次。不要自己去關那個視窗或結束行程。
 3. 它說沒有升級（`git pull` 沒成功）：把它印出的訊息給使用者看。資料夾裡的程式被改過時，不要自己還原（`git restore`、`git reset` 會丟掉那些修改），先問使用者。
-4. 最後的自我檢查有 `[失敗]`：照它寫的補，補完再跑一次 `utils/doctor.py`。
+4. 最後的自我檢查有 `[失敗]`：照它寫的補，補完再跑一次 `utils/doctor.py`。它說 whisper 的引擎有新版：再執行一次 `utils/update.py`（會多下載約 170 MB）。
 5. 升級完照第 6 節第 2 點的方式啟動，提醒使用者頁面要重新整理。
 
 ## 疑難排解

@@ -66,11 +66,15 @@ def repos(template, tmp_path, monkeypatch):
     #====================================
     # 假的裝套件與自我檢查，記下被呼叫幾次
     #====================================
-    calls = {"install": 0, "doctor": 0, "install_ok": True}
+    calls = {"install": 0, "engine": 0, "doctor": 0, "install_ok": True, "engine_ok": True}
 
     def fake_install(root):
         calls["install"] += 1
         return calls["install_ok"]
+
+    def fake_engine(root):
+        calls["engine"] += 1
+        return calls["engine_ok"]
 
     def fake_doctor(root):
         calls["doctor"] += 1
@@ -79,6 +83,7 @@ def repos(template, tmp_path, monkeypatch):
     monkeypatch.setattr(update, "busy", lambda: None)
     monkeypatch.setattr(update, "venv_python", lambda root: root / ".venv")
     monkeypatch.setattr(update, "install_packages", fake_install)
+    monkeypatch.setattr(update, "upgrade_engine", fake_engine)
     monkeypatch.setattr(update, "run_doctor", fake_doctor)
     return upstream, installed, calls
 
@@ -143,6 +148,37 @@ def test_packages_that_failed_to_install_are_retried_next_time(repos, capsys):
     calls["install_ok"] = True
     assert update.main(installed) == 0
     assert calls["install"] == 2 and "已經是最新版" in capsys.readouterr().out
+
+
+def test_engine_that_failed_to_update_is_reported_and_retried(repos):
+    _, installed, calls = repos
+
+    #====================================
+    # 引擎沒換成（例如當下沒網路）：要回報沒完成，自我檢查照跑
+    #====================================
+    calls["engine_ok"] = False
+    assert update.main(installed) == 1 and calls["doctor"] == 1
+
+    #====================================
+    # 再執行一次：已經是最新版，引擎還是會再試
+    #====================================
+    calls["engine_ok"] = True
+    assert update.main(installed) == 0 and calls["engine"] == 2
+
+
+def test_engine_version_comes_from_the_files_just_downloaded(tmp_path, monkeypatch):
+    #====================================
+    # 準備：剛抓下來的 engine.py 是另一個版本，會把自己收到的參數寫下來
+    #====================================
+    (tmp_path / "utils").mkdir()
+    (tmp_path / "utils" / "engine.py").write_text(
+        "import pathlib, sys; pathlib.Path('ran.txt').write_text(' '.join(sys.argv[1:])); sys.exit(1)", encoding="utf-8")
+
+    #====================================
+    # 跑的是資料夾裡的那一份，結束碼照實回報
+    #====================================
+    assert update.upgrade_engine(tmp_path) is False
+    assert (tmp_path / "ran.txt").read_text(encoding="utf-8") == "--upgrade"
 
 
 def test_without_venv_packages_are_left_to_the_user(repos, capsys, monkeypatch):

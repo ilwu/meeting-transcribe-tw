@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXE = ROOT / "vendor/vibe-server" / ("vibe-server.exe" if sys.platform == "win32" else "vibe-server")
 MODELS = ROOT / "vendor/models"
+DIARIZE_MODELS = ["nemotron-3-diarization-Q8_0.gguf", "diar_streaming_sortformer_4spk-v2.q8_0.gguf"]   # 新的在前
 
 def post_multipart(url, fields, file_field, file_path, timeout=3600):
     b = uuid.uuid4().hex.encode(); body = bytearray()
@@ -25,6 +26,10 @@ def post_json(url, obj):
         with urllib.request.urlopen(req, timeout=600) as r: return r.status, r.read()
     except urllib.error.HTTPError as e: return e.code, e.read()
 
+def diarize_model():
+    """講者分離模型的路徑。引擎和模型是成對的：新引擎只讀新模型，還沒換引擎的電腦只有舊模型，所以看有哪一個就用哪一個。"""
+    return str(next((MODELS / m for m in DIARIZE_MODELS if (MODELS / m).exists()), MODELS / DIARIZE_MODELS[0]))
+
 def speaker_of(s):
     """講者編號；0 是合法編號，不能用 or 串接。"""
     spk = s.get("speaker")
@@ -36,7 +41,7 @@ def main():
     fields = {"response_format": "verbose_json"}
     for i, a in enumerate(args):
         if a == "--field": k, v = args[i + 1].split("=", 1); fields[k] = v
-    if diarize: fields["diarize_model"] = str(MODELS / "diar_streaming_sortformer_4spk-v2.q8_0.gguf")
+    if diarize: fields["diarize_model"] = diarize_model()
     if vad: fields["vad_model"] = str(MODELS / "ggml-silero-v6.2.0.bin")
     port = 18124
     log = open(prefix + ".server.log", "w", encoding="utf-8")

@@ -50,7 +50,7 @@
 
 ## 安裝
 
-用 Claude Code 的話，照 [`docs/install.md`](docs/install.md) 讓它裝（下載網址與檢查碼都寫在那裡）。手動安裝：
+用 Claude Code 的話，照 [`docs/install.md`](docs/install.md) 讓它裝（每個下載的檔案都會核對檢查碼）。手動安裝：
 
 ```bash
 git clone https://github.com/ilwu/meeting-transcribe-tw.git
@@ -64,18 +64,18 @@ ffmpeg 不在 PATH 上時，可以把 `ffmpeg`、`ffprobe` 放到 `vendor/ffmpeg
 
 ### 選用元件：whisper 與聲紋
 
-- **whisper**（約 1.8 GB）：Vibe 專案的 `vibe-server`（MIT）加三個模型（whisper large-v3-turbo、NVIDIA Sortformer 講者分離最多 4 人、Silero VAD），放在 `vendor/`。沒有的話轉錄只用 Gemini，少了可疑行、時間校正與跨段講者對齊。速度參考：Intel Iris Xe 內顯（Vulkan）RTF 約 0.37（`recorder.RTF_WHISPER`），20 分鐘的會議約 7 分鐘；只用 CPU 時比即時還慢，不建議。
+- **whisper**（約 1.9 GB）：執行 `python utils/engine.py` 會下載 Vibe 專案的 `vibe-server`（MIT）加三個模型（whisper large-v3-turbo、NVIDIA Nemotron 3 講者分離最多 8 人、Silero VAD）、核對 SHA-256 後放在 `vendor/`。沒有的話轉錄只用 Gemini，少了可疑行、時間校正與跨段講者對齊。速度參考：Intel Iris Xe 內顯（Vulkan）RTF 約 0.37（`recorder.RTF_WHISPER`），20 分鐘的會議約 7 分鐘；只用 CPU 時比即時還慢，不建議。
 - **聲紋**（約 40 MB）：`sherpa-onnx` 加一個聲紋模型，替講者取名一次，之後的會議自動帶入名字；CPU 即可。已經取過名的會議，可以用 `python pipeline/voiceprints.py --enroll-all` 一次建立聲紋。
 
-下載網址、放的位置與 SHA-256 都在 [`docs/install.md`](docs/install.md)「選用元件」。各模型的授權請見其模型卡（whisper、VAD 為 MIT，Sortformer 為 CC-BY-4.0）。`vendor/` 已在 `.gitignore`。
+聲紋的下載網址與 SHA-256 在 [`docs/install.md`](docs/install.md)「選用元件」。各模型的授權請見其模型卡（whisper、VAD 為 MIT，Nemotron 3 為 OpenMDW-1.1）。`vendor/` 已在 `.gitignore`。
 
 ### 升級
 
-雙擊 `update.bat`（macOS／Linux 執行 `./update.sh`）。它會抓最新版的程式、確認套件齊全（缺的補裝），最後跑一次自我檢查。
+雙擊 `update.bat`（macOS／Linux 執行 `./update.sh`）。它會抓最新版的程式、確認套件齊全（缺的補裝）、裝過 whisper 的話把引擎換成新版，最後跑一次自我檢查。
 
 - 會議、詞彙表、聲紋資料庫、`.env` 都不在 git 裡，升級不會動到。
 - 要先關掉校對工具；正在錄音或轉錄時它不會升級，會告訴你在等什麼。
-- 升級完重新開 `start.bat` 就是新版。
+- 升級完重新開 `start.bat` 就是新版。自我檢查說「whisper 可以用，但引擎有新版」時，再執行一次 `update.bat` 就會換；在那之前照樣可以轉錄。
 
 ## 快速開始
 
@@ -193,7 +193,7 @@ meetings/<YYYY-MM-DD>_<標題>/
 ## 已知限制
 
 - 錄影本身沒錄到聲音的時段（例如 Teams 錄影時開錄的人把麥克風靜音，聲音整段是 0），逐字稿一定缺這段；超過 1 分鐘的完全無聲會在校對工具的會議標題下與左欄顯示 ⚠。現場開會建議改用錄音頁錄聲音。
-- whisper 的講者分離最多 4 人；超過時講者以 Gemini 為準，跨段對齊可能不完整。
+- whisper 的講者分離最多 8 人，人多時偶爾會把一個人拆成兩位；超過 8 人時講者以 Gemini 為準，跨段對齊可能不完整。用舊引擎（最多 4 人）轉好的會議不會自動重做，人多的那幾場可能把兩個人標成同一位：刪掉那場的 `transcripts/whisper-turbo.json`，再執行一次 `python pipeline/run.py <會議資料夾>`，只會重跑本機的 whisper，逐字稿與校對過的內容不變；做完要重新檢查講者名字（原本合在一起的人分開後，名字只會留在其中一位）。
 - Gemini 偶爾會把口語平順化（刪掉重複、補上語氣），逐字程度不如 whisper；有疑慮時用「播放」聽原音。
 - whisper 偶爾會在安靜或雜訊段落產生重複幻覺；連續重複的段落已排除，但其他幻覺仍可能造成可疑行誤報。
 - 聲紋與跨段講者對齊都依賴轉錄時的講者分離；若把兩個人分成同一位，聲紋會不準（講者欄會提示「可能混到別人的聲音」）。

@@ -9,7 +9,7 @@
 | 文件 | 內容 |
 |---|---|
 | `README.md` | 功能、安裝、使用方式、已知限制 |
-| `docs/install.md` | 安裝步驟（給 Claude Code 照做；下載網址、版本、檢查碼只寫在這裡） |
+| `docs/install.md` | 安裝步驟（給 Claude Code 照做；下載網址、版本、檢查碼寫在這裡，whisper 的寫在 `utils/engine.py`） |
 | `docs/design.md` | 每個設計的實驗依據與沒採用的方案 |
 | 本檔 | 架構、資料模型與不變量、開發慣例、驗證方式 |
 
@@ -36,7 +36,7 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 | `pipeline/run.py` | 一個指令跑完整流程；開頭 `import_raw()` 把直接丟進資料夾的原檔整理好（唯一的媒體檔 → `source.*`、已經有聲音來源時另外放進來的那一個影片 → `screen.*`、`*.vtt` → `transcripts/teams.vtt`、補建 `meeting.json`）；每步產出已存在就跳過（`--force` 重跑），可中斷後重跑。影片來源會先抽關鍵畫面建畫面詞彙表、PDF 建資料詞彙表；結尾超過 1 分鐘的完全無聲不送轉錄；錄音頁錄的雙聲道檔在 `prepare_audio()` 決定用不用電腦那一軌（`computer_audio()`：右聲道累計有聲音達 `COMPUTER_MIN_SEC` 才和麥克風混在一起，`--computer-audio on|off|auto` 可手動指定，要和 `--force` 一起用）；`--force` 重轉時已經切好的各段會照原來的位移從新的音檔重切（`recut()`）；有 `screen.*` 時畫面從它來：`screen_offset()` 用兩邊聲音「變大聲的瞬間」做比對（`align()`）算出它比錄音晚幾秒開始，對不上就用檔名或檔案裡的開錄時間估，截圖與畫面時間軸一律換算成錄音的時間（`--screen-offset` 可手動指定，只重做畫面） |
 | `pipeline/transcribe_gemini.py` | Gemini generateContent 呼叫（`call`、`load_env`），也可單獨當 CLI 測試 |
 | `pipeline/gemini_transcribe.py` | Gemini 3.5 Transcribe 專用模型與 Files API 上傳（`upload_file`） |
-| `pipeline/transcribe_whisper.py` | 啟動 vibe-server、送 whisper 轉錄（講者分離 + VAD） |
+| `pipeline/transcribe_whisper.py` | 啟動 vibe-server、送 whisper 轉錄（講者分離 + VAD）；引擎與模型由 `utils/engine.py` 安裝 |
 | `pipeline/build_project.py` | 由各段稿與 whisper JSON 建立／重建 `project.json` |
 | `pipeline/notes.py` | 會議紀錄：`generate()` 把逐字稿（校對後文字、講者名稱）與畫面時間軸合併送 Gemini（JSON 輸出），範本 `general`／`logic`；`snap_times()` 把所有 time 對齊到不晚於它的逐字稿行、超出範圍的清空並計數；`--answers` 依「待確認」回答重整。輸出 `notes.json`、`notes.md`；校對工具 `/api/project/<名>/notes` 讀寫 |
 | `pipeline/correct.py` | 校對輔助：`suggest()`／`merge()` 錯字建議（只收「最短原文片段 → 建議」，程式驗證後才給使用者）；`glossary_suggestions()` 彙整所有會議的 `learned` 與講者名稱；`guess_speaker_names()` 從對話推測講者名字，名字或別名（`name_aliases()` 從詞彙表抓）必須出現在證據時間附近 |
@@ -47,8 +47,9 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 | `app.py`、`static/index.html` | 校對工具（Flask + 單頁 HTML，三欄：會議清單／逐字稿／講者・AI 工具・會議紀錄），port 5077；每個請求先過 `only_own_page()`（Host 必須是本機；別的來源只能用連結整頁開啟，不能放進框裡；會改東西的請求必須來自自己的頁面而且是 JSON），回應一律帶 `X-Frame-Options` 與 `frame-ancestors 'none'`；`/api/projects/overview` 給左欄（標題、日期、進度，依 mtime 快取）；`/api/project` 另附 `transcripts/screen_timeline.json`（不寫回 project.json），`/frame/<專案>/<檔名>` 提供截圖；`/api/search` 跨會議搜尋 `text`（依 project.json 的 mtime 快取） |
 | `recorder.py`、`static/record.html` | 錄音（`/record`）：只有一條錄音路徑。`_capture()` 用 soundcard 抓麥克風與**所有喇叭**播出的聲音（WASAPI loopback；會議軟體可自己指定喇叭，不一定是 Windows 預設），以麥克風為時鐘寫成雙聲道交給 ffmpeg 的 stdin：左聲道是麥克風、右聲道是電腦播出的聲音。`_SpeakerMix` 管喇叭那一軌：每個喇叭一條讀取執行緒，沒有資料的時段是靜音，打不開的喇叭記在 `capture.log` 後略過，每 `SPEAKER_SCAN_SEC` 秒重新找一次喇叭（錄音中途接上的也會錄）。開錄前 `_probe()` 先試開麥克風，失敗不建資料夾；`meeting.json` 的 `recording.channels` 記著這是兩軌的檔；每 `SEGMENT_SEC` 秒存一個 ADTS 小檔到 `<會議>/rec/`，結束時無損合併成 `source.m4a` 並刪掉小檔；當機留下的 `rec/` 由 `unfinished()` 偵測、`finalize()` 合併；`pending()` 列出有媒體檔但沒有 `project.json` 的會議供頁面一鍵轉錄，`screen_pending()` 列出已經有逐字稿、之後才放進影片而畫面還沒處理的（同一個按鈕、同一支 `run.py`，做過的步驟會跳過，所以只補畫面、不重轉）；`transcribe()` 只是排進佇列，一次只跑一場 `run.py`（同時跑會搶同一顆內顯跑 whisper），排隊的狀態是「排隊中」、佇列不跨 app.py 重開；開始下一場前會等系統裡別處開的 `run.py`（app.py 重開前留下的、命令列開的）跑完；轉錄進度一律從各會議的 `run.log` 解析（app.py 重開後仍看得到） |
 | `static/tailwind.css` → `static/app.css` | 兩個頁面共用的樣式：Tailwind v4，`tailwind.css` 是來源（逐字稿行、按鈕等 JS 動態產生的元件定義成 class），編好的 `app.css` 進 git，使用者不用建置 |
-| `docs/install.md`、`utils/doctor.py`、`start.bat`／`start.sh` | 安裝：給 Claude Code 照做的安裝指南（固定下載網址與 SHA-256、要停下來問使用者的點）；自我檢查（必要／建議／選用，`--online` 驗金鑰，不印金鑰）；啟動捷徑（優先用 `.venv`，`app.py --open` 起來後開瀏覽器）。下載的網址、版本、檢查碼只寫在 `install.md` |
-| `update.bat`／`update.sh`、`utils/update.py` | 升級：校對工具開著、或別處有轉錄在跑就不升級（`busy()` 說出原因）；`git pull --ff-only`（使用者的資料都不在 git 裡，不會被動到）；有 `.venv` 時每次都把套件對一次（上次補裝失敗的這裡補得回來）；最後跑自我檢查。問本機的校對工具不走 proxy。`update.bat` 的內容包在一個括號區塊裡：cmd 會先把整個區塊讀進記憶體，`git pull` 換掉這個檔也不會執行到一半出錯 |
+| `docs/install.md`、`utils/doctor.py`、`start.bat`／`start.sh` | 安裝：給 Claude Code 照做的安裝指南（固定下載網址與 SHA-256、要停下來問使用者的點）；自我檢查（必要／建議／選用，`--online` 驗金鑰，不印金鑰）；啟動捷徑（優先用 `.venv`，`app.py --open` 起來後開瀏覽器）。下載的網址、版本、檢查碼只寫在 `install.md`，whisper 的只寫在 `utils/engine.py` |
+| `utils/engine.py` | whisper 的引擎（vibe-server）與三個模型：安裝、補齊、換新都是這一支。全部下載、核對 SHA-256 之後才動正式的位置；引擎和講者分離模型要成對，所以先換引擎、新模型最後放，失敗就把舊引擎放回去（`swap()`）。轉錄時 `transcribe_whisper.diarize_model()` 看有哪個模型決定用新舊哪一組。換版只改開頭的常數；裝好的版本記在 `vendor/vibe-server/version.txt` |
+| `update.bat`／`update.sh`、`utils/update.py` | 升級：校對工具開著、或別處有轉錄在跑就不升級（`busy()` 說出原因）；`git pull --ff-only`（使用者的資料都不在 git 裡，不會被動到）；有 `.venv` 時每次都把套件對一次（上次補裝失敗的這裡補得回來）；裝過 whisper 的用剛抓下來的 `engine.py --upgrade` 把引擎換新；最後跑自我檢查。升級當下跑的是舊版的 `update.py`，所以它新增的步驟要再執行一次才會做到，需要時由自我檢查提醒。問本機的校對工具不走 proxy。`update.bat` 的內容包在一個括號區塊裡：cmd 會先把整個區塊讀進記憶體，`git pull` 換掉這個檔也不會執行到一半出錯 |
 | `demo/`、`utils/make_demo_audio.py` | 內附的示範會議（語音合成、內容虛構；來源與授權見 `demo/README.md`）：`劇本.txt` 由 `make_demo_audio.py` 用 Gemini 語音合成成 `source.m4a`，其餘是正式流程的產出。`app.seed_meetings()` 在啟動（`python app.py`，不是 import）而且還沒有 `meetings/` 時把它複製進去，只做一次；先複製到 `meetings.tmp/` 再整包改名，中途被打斷下次會重來。聲紋不會學它的合成聲音（`voiceprints.is_demo()`：資料夾名稱和 `demo/` 裡的相同，或 `meeting.json` 有 `"demo": true`）。README 的截圖（`docs/images/`）拍的就是這一場 |
 | `pipeline/bundled.py` | `use_bundled_ffmpeg()`：有 `vendor/ffmpeg/bin` 就放到 PATH 最前面；`app.py`、`run.py`、`voiceprints.py` 的入口會呼叫 |
 | `tests/`、`.github/workflows/tests.yml` | 自動測試（pytest）：`conftest.py` 把資料位置導到暫存資料夾，`helpers.py` 做假會議與合成音檔；模型一律用假函式。GitHub Actions 在 Windows 上照 `docs/install.md` 的步驟裝環境後跑同一套測試 |

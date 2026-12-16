@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""升級到最新版：抓最新的程式、套件清單有變就重裝、最後跑自我檢查。
+"""升級到最新版：抓最新的程式、把套件對一次、whisper 的引擎有新版就換、最後跑自我檢查。
 
 會議、詞彙表、聲紋資料庫、.env 都不在 git 裡，升級不會動到。
 用法: python utils/update.py        Windows 可以雙擊 update.bat；macOS／Linux 執行 ./update.sh
@@ -119,6 +119,19 @@ def install_packages(root):
     return subprocess.run(cmd, cwd=root).returncode == 0
 
 
+def upgrade_engine(root):
+    """whisper 的引擎與模型有新版就換（沒裝過 whisper 的不做任何事），回傳是否都是最新的。"""
+    #====================================
+    # 用專案自己的 Python（沒有 .venv 就用現在這個）
+    #====================================
+    py = venv_python(root) or sys.executable
+
+    #====================================
+    # 另外開一個行程：要用剛抓下來的新版 engine.py 裡寫的版本，不是這個行程開始時載入的
+    #====================================
+    return subprocess.run([str(py), str(root / "utils" / "engine.py"), "--upgrade"], cwd=root).returncode == 0
+
+
 def run_doctor(root):
     """跑自我檢查（結果直接顯示給使用者），回傳必要項目是否全部通過。"""
     #====================================
@@ -184,6 +197,12 @@ def main(root=ROOT):
         installed = False
 
     #====================================
+    # whisper 的引擎
+    #====================================
+    sys.stdout.flush()                                   # 它另外開行程印字：先把這邊的印出來，順序才不會亂
+    engine_ok = upgrade_engine(root)
+
+    #====================================
     # 自我檢查
     #====================================
     print(flush=True)
@@ -194,7 +213,7 @@ def main(root=ROOT):
     #====================================
     if new != old:
         print("程式已經換成新版，重新開啟校對工具（start.bat；macOS／Linux 用 ./start.sh）就會用到。")
-    return 0 if installed and passed else 1
+    return 0 if installed and engine_ok and passed else 1
 
 
 if __name__ == "__main__":

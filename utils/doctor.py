@@ -19,10 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 from bundled import use_bundled_ffmpeg  # noqa: E402
+import engine  # noqa: E402
 
 WIN = sys.platform == "win32"
-VIBE = ROOT / "vendor/vibe-server" / ("vibe-server.exe" if WIN else "vibe-server")
-WHISPER_MODELS = ["ggml-large-v3-turbo.bin", "diar_streaming_sortformer_4spk-v2.q8_0.gguf", "ggml-silero-v6.2.0.bin"]
 results = []                                             # (等級, 是否通過, 說明)；等級：必要／建議／選用
 
 
@@ -125,14 +124,16 @@ def main():
     #====================================
     # 選用：whisper、聲紋
     #====================================
-    w_missing = [m for m in WHISPER_MODELS if not (ROOT / "vendor/models" / m).exists()]
-    if VIBE.exists() and not w_missing:
-        add("選用", True, f"whisper（vibe-server 與 3 個模型）；顯示卡：{gpus()}")
-    elif not VIBE.exists() and len(w_missing) == len(WHISPER_MODELS):
+    todo = engine.todo(ROOT)
+    if not todo:
+        add("選用", True, f"whisper（vibe-server {engine.VERSION} 與 3 個模型）；顯示卡：{gpus()}")
+    elif engine.usable(ROOT):
+        add("選用", False, "whisper 可以用，但引擎有新版（講者分離從最多 4 人變成最多 8 人）："
+            + ("再執行一次 update.bat" if WIN else "再執行一次 ./update.sh") + " 就會換")
+    elif len(todo) == len(engine.MODELS) + 1:
         add("選用", None, f"whisper 未安裝（轉錄只用 Gemini，沒有可疑行標示）；顯示卡：{gpus()}")
     else:
-        add("選用", False, "whisper 裝了一半：缺 " + "、".join(([VIBE.name] if not VIBE.exists() else []) + w_missing)
-            + "（見 docs/install.md「whisper」）")
+        add("選用", False, "whisper 裝了一半：缺 " + "、".join(todo) + "（執行 utils/engine.py 會補齊，見 docs/install.md「whisper」）")
     try:
         import voiceprints
         vp = voiceprints.available()
