@@ -14,6 +14,7 @@
 | `audio/`、`transcripts/`、`project.json` | `python pipeline/run.py` 的產出：Gemini 轉錄加 whisper 對照，沒有手動修改逐字稿 |
 | `meeting.json` | `run.py` 產生，標題改成「產品週會（示範）」 |
 | `project.json` 裡的講者名稱 | 手動填入（Amy、王小明） |
+| `readable.json` | `python pipeline/readable.py` 產生的整理稿 |
 | `notes.json`、`notes.md` | `python pipeline/notes.py`（一般會議範本）整理的會議紀錄 |
 
 處理時沒有使用任何全域詞彙表或聲紋資料，所以結果只取決於這個資料夾裡的東西。

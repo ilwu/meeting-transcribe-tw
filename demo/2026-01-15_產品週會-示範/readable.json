@@ -1,0 +1,176 @@
+{
+ "paragraphs": [
+  {
+   "heading": "BPM 專案進度",
+   "speaker": "P1-講者1",
+   "from": 0,
+   "to": 0,
+   "text": "我們開始今天的產品週會。今天主要是看 BPM 專案的進度，小明你先報告一下。",
+   "start": 0.0,
+   "sig": "738ccdbf3365",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者2",
+   "from": 1,
+   "to": 1,
+   "text": "上週費用請領單的流程已經上線了，目前有 32 張單據在簽核中，還沒有收到問題回報。",
+   "start": 7.0,
+   "sig": "43fb03e1c3d4",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 2,
+   "to": 2,
+   "text": "不錯。那請假單跟出差單呢？",
+   "start": 15.7,
+   "sig": "e8886d732c91",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者2",
+   "from": 3,
+   "to": 3,
+   "text": "請假單預計這個禮拜五上線，出差單還在等管控點的規則確認。",
+   "start": 18.6,
+   "sig": "049d95493ae2",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 4,
+   "to": 4,
+   "text": "管控點這邊是卡在哪裡？",
+   "start": 27.3,
+   "sig": "d1cb3090d78c",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者2",
+   "from": 5,
+   "to": 5,
+   "text": "主要是金額超過 5 萬的單據要不要多一關主管簽核，財務那邊還沒決定。",
+   "start": 29.6,
+   "sig": "81d33710a24e",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 6,
+   "to": 6,
+   "text": "了解。那這個我會後去跟財務確認，下週三之前給你答案。",
+   "start": 35.2,
+   "sig": "10c23f4486b0",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "ERP API 變更與測試",
+   "speaker": "P1-講者2",
+   "from": 7,
+   "to": 7,
+   "text": "謝謝 Amy。另外有一件事，ERP 那邊的 API 上週改版，我們串接的欄位有變。我已經調整好了，但是還需要有人幫忙測試。",
+   "start": 39.7,
+   "sig": "9ff72f5c1a2c",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 8,
+   "to": 8,
+   "text": "測試的部分我請測試組的同仁支援，你把測試案例整理給我。",
+   "start": 49.3,
+   "sig": "954637cc44df",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者2",
+   "from": 9,
+   "to": 9,
+   "text": "沒問題，我明天中午以前寄出來。",
+   "start": 54.2,
+   "sig": "89402429e130",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 10,
+   "to": 10,
+   "text": "還有，範例公司的測試帳號月底會到期，記得先申請展延。",
+   "start": 56.6,
+   "sig": "456d481dbe82",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者2",
+   "from": 11,
+   "to": 11,
+   "text": "這個我差點忘了，我今天就去申請。",
+   "start": 63.2,
+   "sig": "2ad67aa2234b",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 12,
+   "to": 12,
+   "text": "最後確認一下：請假單禮拜五上線，出差單等財務的答案，ERP 的測試案例明天中午前給我。還有沒有其他問題？",
+   "start": 66.4,
+   "sig": "a21129bbb8da",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者2",
+   "from": 13,
+   "to": 13,
+   "text": "沒有了。",
+   "start": 77.3,
+   "sig": "044403db6f2d",
+   "added": [],
+   "thin": false
+  },
+  {
+   "heading": "",
+   "speaker": "P1-講者1",
+   "from": 14,
+   "to": 14,
+   "text": "好，今天就先到這裡，謝謝。",
+   "start": 79.1,
+   "sig": "025cf4a738cf",
+   "added": [],
+   "thin": false
+  }
+ ],
+ "_meta": {
+  "generated": "2026-12-23 15:39",
+  "seconds": 16,
+  "missed": 0,
+  "edited_segments": 0,
+  "total_segments": 15
+ }
+}

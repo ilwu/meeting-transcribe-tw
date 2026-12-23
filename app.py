@@ -23,6 +23,7 @@ sys.path.append(str(ROOT / "utils"))
 from run import FALLBACK_MODEL, glossary  # noqa: E402  共用備援模型與詞彙表讀取
 import recorder  # noqa: E402  實體會議錄音
 import notes as notes_mod  # noqa: E402  會議紀錄
+import readable  # noqa: E402  整理稿
 import correct as correct_mod  # noqa: E402  錯字建議
 import fillers as fillers_mod  # noqa: E402  清語助詞
 import voiceprints  # noqa: E402  聲紋
@@ -324,6 +325,52 @@ def make_notes(name):
         return jsonify({"error": str(e)}), 502
     notes_mod.save(d, n)
     return jsonify(n)
+
+
+def _readable(name):
+    f = pdir(name) / "readable.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+@app.get("/api/project/<name>/readable")
+def get_readable(name):
+    r = _readable(name)
+    return jsonify(readable.view(r, load(name)) if r else None)
+
+
+@app.get("/api/project/<name>/readable/md")
+def readable_md(name):
+    """另存用的 Markdown：和面板一樣現算要提醒的段落。"""
+    #====================================
+    # 讀取整理稿與標題
+    #====================================
+    r = _readable(name)
+    if not r:
+        abort(404)
+    meta = pdir(name) / "meeting.json"
+    title = (json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}).get("title") or name
+    #====================================
+    # 回傳
+    #====================================
+    return jsonify({"text": readable.to_markdown(r, load(name), title)})
+
+
+@app.post("/api/project/<name>/readable")
+def make_readable(name):
+    """產生整理稿（一小時的會議約 1～2 分鐘，同步執行）。只寫 readable.json，不動逐字稿。"""
+    #====================================
+    # 整理並存檔
+    #====================================
+    d = pdir(name)
+    try:
+        r = readable.generate(d)
+    except SystemExit as e:                          # generate 失敗時用 sys.exit 帶訊息
+        return jsonify({"error": str(e)}), 502
+    readable.save(d, r)
+    #====================================
+    # 回傳：整理的這段時間逐字稿可能改過，所以重讀
+    #====================================
+    return jsonify(readable.view(r, load(name)))
 
 
 @app.get("/record")

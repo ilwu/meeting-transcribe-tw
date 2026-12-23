@@ -9,6 +9,7 @@ import pytest
 
 import app
 import notes
+import readable
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
@@ -42,6 +43,12 @@ def test_demo_meeting_is_complete():
     _, bad = notes.snap_times(n, sorted(s["start"] for s in segs), max(s["end"] for s in segs))
     assert bad == 0 and n["action_items"] and n["review_items"]
     assert (MEETING / "notes.md").read_text(encoding="utf-8") == notes.to_markdown(n)
+
+    #====================================
+    # 整理稿和逐字稿是同一版，沒有要提醒的段落
+    #====================================
+    v = readable.view(json.loads((MEETING / "readable.json").read_text(encoding="utf-8")), p)["paragraphs"]
+    assert v and not any(q["changed"] or q["shaky"] or q["added"] for q in v)
 
 
 def test_nothing_in_demo_is_ignored_by_git():
