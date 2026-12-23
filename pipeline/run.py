@@ -17,9 +17,10 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 from transcribe_gemini import load_env, call  # noqa: E402
 from bundled import use_bundled_ffmpeg  # noqa: E402
+from textutil import norm  # noqa: E402
 import version  # noqa: E402
 
-# Google 已停用 3.5-flash 並自動導向 3.6，所以降級改用 3.8（音訊偶爾被 OTHER 隨機擋下，所以只當備援）
+# 比主模型貴、正確率看不出差別，所以只當備援
 FALLBACK_MODEL = "gemini-4-hydrogen"
 SINGLE_MAX = 28 * 60          # 28 分鐘以內不切段
 CHUNK = STEP = 1560           # 切段長度（秒），首尾相接不重疊（重疊會在合併時產生重複行；跨段講者靠 whisper 對齊）
@@ -654,6 +655,23 @@ def audio_part(path, key):
     return {"inline_data": {"mime_type": "audio/m4a", "data": base64.b64encode(path.read_bytes()).decode()}}
 
 
+REPEAT_MIN_CHARS = 20        # 一行至少這麼長才算「同一句」：短的應答（好、對、了解）本來就會一直重複
+REPEAT_MIN_LINES = 2         # 只有一句相同可能是真的唸了兩次；兩句以上就是模型把前面的稿又寫了一遍
+OVERRUN_MAX_SEC = 120        # 時間戳偶爾會飄，正常的稿最多超過音檔四十幾秒（之後用 whisper 校正）；超過這麼多就是編出來的
+
+
+def repeated_lines(lines):
+    """和前面某一行內容相同的長行有幾行（不看標點與繁簡）。"""
+    seen, count = set(), 0
+    for line in lines:
+        said = norm(LINE.sub("", line.strip()))
+        if len(said) < REPEAT_MIN_CHARS:
+            continue
+        count += said in seen
+        seen.add(said)
+    return count
+
+
 def check(resp, speech_sec=None):
     """回傳 (逐字稿文字, 問題描述)。問題描述為空代表可用。
     speech_sec：這段音檔有聲音的長度；給了就檢查逐字稿有沒有涵蓋到結尾（模型偶爾會轉一小段就 STOP）。"""
@@ -672,10 +690,16 @@ def check(resp, speech_sec=None):
         return text, "格式不符（少於八成的行是 [mm:ss] 講者N：內容）"
     if max(len(l) for l in lines) > 1500:
         return text, "有單行超過 1500 字（可能陷入重複迴圈）"
+    # 這種稿讀起來通順、時間也接得上，只看長度與格式看不出來，而那一段真正說的話已經不見了
+    repeated = repeated_lines(lines)
+    if repeated >= REPEAT_MIN_LINES:
+        return text, f"有 {repeated} 行長句和前面重複（把前面的話又寫了一遍）"
     if speech_sec and speech_sec > 300:
         stamps = [int(m[1]) * 60 + int(m[2]) for m in (LINE.match(l.strip()) for l in lines) if m]
         if max(stamps) < speech_sec - 180:
             return text, f"只轉到 {max(stamps) // 60} 分 {max(stamps) % 60:02d} 秒就結束（有聲音到 {speech_sec / 60:.0f} 分鐘）"
+        if max(stamps) > speech_sec + OVERRUN_MAX_SEC:
+            return text, f"時間標到 {max(stamps) // 60} 分 {max(stamps) % 60:02d} 秒，超過音檔（有聲音到 {speech_sec / 60:.0f} 分鐘）"
     return text, ""
 
 

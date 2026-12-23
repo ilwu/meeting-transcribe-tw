@@ -35,6 +35,44 @@ def test_check_reports_problems(resp, speech_sec, expect):
     assert expect in run.check(resp, speech_sec)[1]
 
 
+def lines(*items):
+    return "\n".join(f"[{sec // 60:02d}:{sec % 60:02d}] 講者1：{text}" for sec, text in items)
+
+
+LONG_A = "這個東西是網頁程式和單機程式最大的不同，要常常想到多人同時操作會發生什麼事"
+LONG_B = "最簡單的做法就是在做這件事情之前，先檢查它現在的狀態能不能做這件事情"
+
+
+@pytest.mark.parametrize("items, expect, why", [
+    ([(0, LONG_A), (60, LONG_B), (400, LONG_A), (460, LONG_B)], "重複", "前面的話整段又寫一遍"),
+    ([(0, LONG_A), (60, LONG_B), (400, LONG_A + "。"), (460, LONG_B.replace("，", ""))], "重複", "只差標點也算同一句"),
+    ([(0, LONG_A), (60, LONG_B), (450, LONG_A)], "", "只有一句重複：可能真的唸了兩次"),
+    ([(0, "好，那我們繼續"), (60, "對對對"), (400, "好，那我們繼續"), (460, "對對對")], "", "短句本來就常重複"),
+    ([(0, LONG_A), (600 + 125, LONG_B)], "超過", "時間標到音檔結束之後很久"),
+    ([(0, LONG_A), (645, LONG_B)], "", "時間戳偶爾會飄幾十秒，之後有 whisper 校正"),
+])
+def test_check_catches_text_the_model_made_up(items, expect, why):
+    problem = run.check(response(lines(*items)), 10 * MIN)[1]
+    assert (expect in problem) if expect else problem == "", why
+
+
+def test_repeated_passage_is_transcribed_again(tmp_path, monkeypatch):
+    #====================================
+    # 準備：第一次回重複的稿，第二次正常
+    #====================================
+    bad = response(lines((0, LONG_A), (60, LONG_B), (400, LONG_A), (460, LONG_B)))
+    good = response(lines((0, LONG_A), (60, LONG_B), (590, "今天就先到這裡")))
+    replies = iter([bad, good])
+    monkeypatch.setattr(run, "call", lambda model, body, key: (next(replies), 1))
+    monkeypatch.setattr(run, "audio_part", lambda path, key: {"text": "音檔"})
+    monkeypatch.setattr(run, "speech_end", lambda path: (10 * MIN, 10 * MIN))
+    #====================================
+    # 執行：留下來的要是第二次的稿
+    #====================================
+    txt = run.transcribe_part(tmp_path / "part1.m4a", tmp_path / "p1", "主模型", "", "金鑰", force=False)
+    assert "今天就先到這裡" in txt.read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("replies, want, why", [
     (['[{"glossary": ["甲"]}]', '{"glossary": ["甲"]}'], {"glossary": ["甲"]}, "回了清單：再問一次"),
     (['{"glossary": [', '{"glossary": ["甲"]}'], {"glossary": ["甲"]}, "JSON 斷在一半：再問一次"),
