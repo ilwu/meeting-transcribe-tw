@@ -327,14 +327,9 @@ def make_notes(name):
     return jsonify(n)
 
 
-def _readable(name):
-    f = pdir(name) / "readable.json"
-    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-
-
 @app.get("/api/project/<name>/readable")
 def get_readable(name):
-    r = _readable(name)
+    r = readable.load(pdir(name))
     return jsonify(readable.view(r, load(name)) if r else None)
 
 
@@ -344,7 +339,7 @@ def readable_md(name):
     #====================================
     # 讀取整理稿與標題
     #====================================
-    r = _readable(name)
+    r = readable.load(pdir(name))
     if not r:
         abort(404)
     meta = pdir(name) / "meeting.json"
@@ -366,11 +361,35 @@ def make_readable(name):
         r = readable.generate(d)
     except SystemExit as e:                          # generate 失敗時用 sys.exit 帶訊息
         return jsonify({"error": str(e)}), 502
-    readable.save(d, r)
+    with _lock:
+        readable.save(d, r)
     #====================================
     # 回傳：整理的這段時間逐字稿可能改過，所以重讀
     #====================================
     return jsonify(readable.view(r, load(name)))
+
+
+@app.post("/api/project/<name>/readable/<int:i>")
+def amend_readable(name, i):
+    """改整理稿的一段（內容見 readable.amend），回傳改完的那一段。逐字稿不動。"""
+    body = request.get_json()
+    d = pdir(name)
+    with _lock:
+        #====================================
+        # 畫面上的要和存的是同一份：重新整理過之後，同一個編號已經是別的段落
+        #====================================
+        r = readable.load(d)
+        if not r or body.get("id") != r["_meta"].get("id") or i >= len(r["paragraphs"]):
+            return jsonify({"error": "整理稿已經重新整理過，請重開這個分頁再改"}), 409
+        #====================================
+        # 修改並存檔
+        #====================================
+        p = load(name)
+        problem = readable.amend(r["paragraphs"][i], body, p)
+        if problem:
+            return jsonify({"error": problem}), 400
+        readable.save(d, r)
+    return jsonify(readable.view(r, p)["paragraphs"][i])
 
 
 @app.get("/record")
@@ -481,6 +500,10 @@ def speakers(name):
                 if s["speaker"] == src:
                     s["speaker"] = dst
             p["speakers"].pop(src, None)
+            r = readable.load(pdir(name))
+            if r:
+                readable.merge_speaker(r, src, dst)
+                readable.save(pdir(name), r)
         save(name, p)
     return jsonify(p["speakers"])
 

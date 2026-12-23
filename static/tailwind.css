@@ -20,7 +20,11 @@
   .section-title { @apply text-xs font-semibold tracking-wide text-slate-500; }
 
   .layout { @apply grid h-full grid-cols-[15rem_1fr_21rem] 2xl:grid-cols-[16rem_1fr_24rem]; }
-  .layout.wide { @apply grid-cols-[15rem_1fr_32rem] 2xl:grid-cols-[16rem_1fr_40rem]; }
+
+  /* 整理稿／逐字稿的切換 */
+  .modes { @apply ml-auto flex shrink-0 rounded-lg bg-slate-100 p-0.5; }
+  .modes button { @apply cursor-pointer rounded-md px-3 py-1 text-slate-500 hover:text-slate-800; }
+  .modes button.on { @apply bg-white font-medium text-indigo-600 shadow-sm; }
 
   /* 篩選分頁與右欄分頁 */
   .tab { @apply cursor-pointer border-b-2 border-transparent pb-2 whitespace-nowrap text-slate-500 hover:text-slate-800; }
@@ -85,9 +89,18 @@
   .notes textarea { @apply mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200 focus:outline-none; }
 
   /* 整理稿：左邊橘線和逐字稿的「可疑」同一個意思 */
-  .para { @apply mb-3 border-l-4 border-transparent pl-2; }
+  .reading { @apply mx-auto max-w-3xl rounded-xl bg-white px-6 py-5 ring-1 ring-slate-200; }
+  .reading h3 { @apply mt-6 mb-2 text-base font-semibold text-slate-900 first:mt-0; }
+  .reading .ts { @apply mr-2 cursor-pointer whitespace-nowrap text-slate-400 tabular-nums hover:text-indigo-600; }
+  .para { @apply mb-3 border-l-4 border-transparent pl-3; }
   .para.shaky { @apply border-amber-400; }
+  .para.playing .ts { @apply font-semibold text-indigo-600; }
   .para .hint { @apply text-xs text-amber-700; }
+  .para .phead { @apply flex h-6 items-center text-xs; }
+  .para p { @apply cursor-text rounded-md text-base leading-7 whitespace-pre-wrap hover:bg-slate-50; }
+  /* 改的時候高度不能變，不然下面的段落會跳：輸入框的字級、行高、邊距和原本的段落一樣，框線用 ring 不佔空間 */
+  .para textarea { @apply m-0 block min-h-0 w-full resize-none overflow-hidden rounded-md border-0 bg-white p-0 text-base leading-7 ring-2 ring-indigo-300 [field-sizing:content] focus:outline-none; }
+  .para select { @apply max-w-48 rounded-md bg-white px-1 text-xs ring-1 ring-slate-200; }
 
   kbd { @apply rounded border border-slate-300 bg-slate-50 px-1 text-[11px] text-slate-600; }
 }

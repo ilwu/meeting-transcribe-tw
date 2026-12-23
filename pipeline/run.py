@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""一個指令跑完：原檔 →（影片抽畫面詞彙表、PDF 抽詞彙表）→ 16k 音訊 →（切段）→ Gemini 逐字稿 + whisper 對照 → 校對專案。
-用法: python pipeline/run.py meetings/<日期>_<標題> [--no-whisper] [--no-screen] [--force] [--model gemini-3.6-flash]
+"""一個指令跑完：原檔 →（影片抽畫面詞彙表、PDF 抽詞彙表）→ 16k 音訊 →（切段）→ Gemini 逐字稿 + whisper 對照 → 校對專案 → 整理稿。
+用法: python pipeline/run.py meetings/<日期>_<標題> [--no-whisper] [--no-screen] [--no-readable] [--force] [--model gemini-3.6-flash]
       [--computer-audio on|off|auto]   錄音頁錄的檔：轉錄時用不用電腦播出的那一軌（預設 auto：有聲音才用）；改了要加 --force 重轉
       [--screen-offset 秒數]           另外放進來的錄影（screen.*）比錄音晚幾秒開始（早開始用負數）；自動對齊不準時手動指定，只重做畫面
 
@@ -782,6 +782,13 @@ def auto_name_speakers(mdir):
         log(f"聲紋比對略過：{e}")
 
 
+def make_readable(mdir):
+    """接著做整理稿。做不成只寫進紀錄：逐字稿已經好了，之後在校對工具按「整理」就能補。"""
+    log("做整理稿")
+    if subprocess.run([sys.executable, str(HERE / "readable.py"), str(mdir)]).returncode:
+        log("整理稿沒有做成，逐字稿不受影響；可以在校對工具按「整理」再做一次")
+
+
 def main():
     args = sys.argv[1:]
     if not args:
@@ -828,6 +835,8 @@ def main():
     if wjson:
         cmd += ["--whisper", str(wjson)]
     cmd += [f"{t}:{off}" for t, (_, off) in zip(txts, parts)]
+    # 只有這次真的轉錄的才接著做整理稿：以前轉好的會議重跑（例如補畫面）不要突然多花一筆錢
+    fresh = force or not (mdir / "project.json").exists()
     log("建立校對專案")
     subprocess.run(cmd, check=True)
     auto_name_speakers(mdir)
@@ -847,6 +856,8 @@ def main():
             tr[f] = desc
     meta["status"] = "已轉錄，待校對"
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if fresh and "--no-readable" not in args:
+        make_readable(mdir)
     log(f"完成。python app.py 後在校對工具選「{mdir.name}」")
 
 

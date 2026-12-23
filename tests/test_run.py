@@ -108,6 +108,13 @@ def test_whisper_hint_has_only_the_correct_terms():
 #------------------------------------------------------------------------
 
 @needs_ffmpeg
+@pytest.mark.parametrize("code, said", [(0, False), (1, True)])
+def test_failed_readable_version_does_not_fail_the_transcription(tmp_path, monkeypatch, capsys, code, said):
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd: subprocess.CompletedProcess(cmd, code))
+    run.make_readable(tmp_path)
+    assert ("沒有做成" in capsys.readouterr().out) == said
+
+
 def test_import_raw_organizes_dropped_files(tmp_path):
     #====================================
     # 準備：Teams 下載的檔名

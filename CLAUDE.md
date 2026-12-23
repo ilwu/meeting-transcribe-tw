@@ -33,19 +33,19 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 
 | 檔案 | 職責 |
 |---|---|
-| `pipeline/run.py` | 一個指令跑完整流程；開頭 `import_raw()` 把直接丟進資料夾的原檔整理好（唯一的媒體檔 → `source.*`、已經有聲音來源時另外放進來的那一個影片 → `screen.*`、`*.vtt` → `transcripts/teams.vtt`、補建 `meeting.json`）；每步產出已存在就跳過（`--force` 重跑），可中斷後重跑。影片來源會先抽關鍵畫面建畫面詞彙表、PDF 建資料詞彙表；結尾超過 1 分鐘的完全無聲不送轉錄；錄音頁錄的雙聲道檔在 `prepare_audio()` 決定用不用電腦那一軌（`computer_audio()`：右聲道累計有聲音達 `COMPUTER_MIN_SEC` 才和麥克風混在一起，`--computer-audio on|off|auto` 可手動指定，要和 `--force` 一起用）；`--force` 重轉時已經切好的各段會照原來的位移從新的音檔重切（`recut()`）；有 `screen.*` 時畫面從它來：`screen_offset()` 用兩邊聲音「變大聲的瞬間」做比對（`align()`）算出它比錄音晚幾秒開始，對不上就用檔名或檔案裡的開錄時間估，截圖與畫面時間軸一律換算成錄音的時間（`--screen-offset` 可手動指定，只重做畫面） |
+| `pipeline/run.py` | 一個指令跑完整流程，最後接著做整理稿（`make_readable()`，做不成不影響逐字稿；只有這次真的轉錄的才做，重跑補畫面不會多花錢；`--no-readable` 不做）；開頭 `import_raw()` 把直接丟進資料夾的原檔整理好（唯一的媒體檔 → `source.*`、已經有聲音來源時另外放進來的那一個影片 → `screen.*`、`*.vtt` → `transcripts/teams.vtt`、補建 `meeting.json`）；每步產出已存在就跳過（`--force` 重跑），可中斷後重跑。影片來源會先抽關鍵畫面建畫面詞彙表、PDF 建資料詞彙表；結尾超過 1 分鐘的完全無聲不送轉錄；錄音頁錄的雙聲道檔在 `prepare_audio()` 決定用不用電腦那一軌（`computer_audio()`：右聲道累計有聲音達 `COMPUTER_MIN_SEC` 才和麥克風混在一起，`--computer-audio on|off|auto` 可手動指定，要和 `--force` 一起用）；`--force` 重轉時已經切好的各段會照原來的位移從新的音檔重切（`recut()`）；有 `screen.*` 時畫面從它來：`screen_offset()` 用兩邊聲音「變大聲的瞬間」做比對（`align()`）算出它比錄音晚幾秒開始，對不上就用檔名或檔案裡的開錄時間估，截圖與畫面時間軸一律換算成錄音的時間（`--screen-offset` 可手動指定，只重做畫面） |
 | `pipeline/transcribe_gemini.py` | Gemini generateContent 呼叫（`call`、`load_env`），也可單獨當 CLI 測試 |
 | `pipeline/gemini_transcribe.py` | Gemini 3.5 Transcribe 專用模型與 Files API 上傳（`upload_file`） |
 | `pipeline/transcribe_whisper.py` | 啟動 vibe-server、送 whisper 轉錄（講者分離 + VAD）；引擎與模型由 `utils/engine.py` 安裝 |
 | `pipeline/build_project.py` | 由各段稿與 whisper JSON 建立／重建 `project.json` |
 | `pipeline/notes.py` | 會議紀錄：`generate()` 把逐字稿（校對後文字、講者名稱）與畫面時間軸合併送 Gemini（JSON 輸出），範本 `general`／`logic`；`snap_times()` 把所有 time 對齊到不晚於它的逐字稿行、超出範圍的清空並計數；`--answers` 依「待確認」回答重整。輸出 `notes.json`、`notes.md`；校對工具 `/api/project/<名>/notes` 讀寫 |
-| `pipeline/readable.py` | 整理稿：`generate()` 依字數分批（`split_chunks()`，切在換人說話的地方）把兩個引擎的文字並排送 Gemini，`tidy()` 驗證回來的段落：行號要對得上、漏掉的行照原文補、講者照專案的、原話沒有的英數詞標〔？〕；`view()` 每次讀取時現算哪些段落要聽原音（兩個引擎對不上）、哪些段落的逐字稿後來改過。只寫 `readable.json`，不動 `project.json`。校對工具 `/api/project/<名>/readable`、`/readable/md` |
+| `pipeline/readable.py` | 整理稿：`generate()` 依字數分批（`split_chunks()`，切在換人說話的地方）把兩個引擎的文字並排送 Gemini，`tidy()` 驗證回來的段落：行號要對得上、漏掉的行照原文補、講者照專案的、原話沒有的英數詞標〔？〕；`view()` 每次讀取時現算哪些段落要聽原音（兩個引擎對不上）、哪些段落的逐字稿後來改過。講者跟著那幾行逐字稿走（`speaker_now()`），合併、改名不算過期；`amend()` 改一段、確認沒問題、還原（AI 的版本留在 `text_ai`、`speaker_ai`）；重新整理時 `kept_paragraphs()` 留著 `checked` 而且逐字稿沒再改的段落，那幾行不送給模型，`save()` 換新之前把有人改過的上一版留成 `readable.prev.json`。只寫 `readable.json`，不動 `project.json`。校對工具 `/api/project/<名>/readable`、`/readable/<第幾段>`、`/readable/md` |
 | `pipeline/correct.py` | 校對輔助：`suggest()`／`merge()` 錯字建議（只收「最短原文片段 → 建議」，程式驗證後才給使用者）；`glossary_suggestions()` 彙整所有會議的 `learned` 與講者名稱；`guess_speaker_names()` 從對話推測講者名字，名字或別名（`name_aliases()` 從詞彙表抓）必須出現在證據時間附近 |
 | `pipeline/fillers.py` | 清語助詞：`clean_rules()` 規則刪純語助詞；`clean()` 再請 Gemini 刪要看上下文的贅詞，`only_deletions()` 驗證只刪不改、每段刪除都是贅詞清單裡的詞或與緊鄰的字重複、英數字不刪、刪除比例有上限；只處理 `status` 為 `pending` 的行。校對工具 `/api/project/<名>/fillers`、`/fillers/undo` |
 | `pipeline/voiceprints.py` | 聲紋（sherpa-onnx + ERes2Net，`vendor/models/spk/`）：`speaker_prints()` 每個講者的聲紋與一致性 `purity`（剔除不像的段落）；`enroll()` 取名時學，聲音明顯更像另一個已知的人就不學、回傳警告（存成 `speakers[標籤].voice_warning`）；`match()`／`apply_match()` 很像的自動帶入、次像的列為名字建議，每位講者只考慮自己最像的人、一人一場只自動帶入一位（兩位都最像同一人時列「合併」建議 `merge_into`），不跟同一場比；`reject()`「不是他」。門檻見程式常數與 `docs/design.md`；資料庫 `voiceprints.json` 在根目錄（不進 git） |
 | `pipeline/textutil.py` | 共用的文字正規化 `norm` 與 `cer` |
 | `pipeline/compare.py` | 多份逐字稿兩兩 CER（支援 txt、Teams vtt、whisper json） |
-| `app.py`、`static/index.html` | 校對工具（Flask + 單頁 HTML，三欄：會議清單／逐字稿／講者・AI 工具・整理稿・會議紀錄），port 5077；每個請求先過 `only_own_page()`（Host 必須是本機；別的來源只能用連結整頁開啟，不能放進框裡；會改東西的請求必須來自自己的頁面而且是 JSON），回應一律帶 `X-Frame-Options` 與 `frame-ancestors 'none'`；`/api/projects/overview` 給左欄（標題、日期、進度，依 mtime 快取）；`/api/project` 另附 `transcripts/screen_timeline.json`（不寫回 project.json），`/frame/<專案>/<檔名>` 提供截圖；`/api/search` 跨會議搜尋 `text`（依 project.json 的 mtime 快取） |
+| `app.py`、`static/index.html` | 校對工具（Flask + 單頁 HTML，三欄：會議清單／整理稿或逐字稿／講者・AI 工具・會議紀錄；中間兩種模式由 `setMode()` 切換，HTML 上的 `data-in` 寫明哪個模式才看得到），port 5077；每個請求先過 `only_own_page()`（Host 必須是本機；別的來源只能用連結整頁開啟，不能放進框裡；會改東西的請求必須來自自己的頁面而且是 JSON），回應一律帶 `X-Frame-Options` 與 `frame-ancestors 'none'`；`/api/projects/overview` 給左欄（標題、日期、進度，依 mtime 快取）；`/api/project` 另附 `transcripts/screen_timeline.json`（不寫回 project.json），`/frame/<專案>/<檔名>` 提供截圖；`/api/search` 跨會議搜尋 `text`（依 project.json 的 mtime 快取） |
 | `recorder.py`、`static/record.html` | 錄音（`/record`）：只有一條錄音路徑。`_capture()` 用 soundcard 抓麥克風與**所有喇叭**播出的聲音（WASAPI loopback；會議軟體可自己指定喇叭，不一定是 Windows 預設），以麥克風為時鐘寫成雙聲道交給 ffmpeg 的 stdin：左聲道是麥克風、右聲道是電腦播出的聲音。`_SpeakerMix` 管喇叭那一軌：每個喇叭一條讀取執行緒，沒有資料的時段是靜音，打不開的喇叭記在 `capture.log` 後略過，每 `SPEAKER_SCAN_SEC` 秒重新找一次喇叭（錄音中途接上的也會錄）。開錄前 `_probe()` 先試開麥克風，失敗不建資料夾；`meeting.json` 的 `recording.channels` 記著這是兩軌的檔；每 `SEGMENT_SEC` 秒存一個 ADTS 小檔到 `<會議>/rec/`，結束時無損合併成 `source.m4a` 並刪掉小檔；當機留下的 `rec/` 由 `unfinished()` 偵測、`finalize()` 合併；`pending()` 列出有媒體檔但沒有 `project.json` 的會議供頁面一鍵轉錄，`screen_pending()` 列出已經有逐字稿、之後才放進影片而畫面還沒處理的（同一個按鈕、同一支 `run.py`，做過的步驟會跳過，所以只補畫面、不重轉）；`transcribe()` 只是排進佇列，一次只跑一場 `run.py`（同時跑會搶同一顆內顯跑 whisper），排隊的狀態是「排隊中」、佇列不跨 app.py 重開；開始下一場前會等系統裡別處開的 `run.py`（app.py 重開前留下的、命令列開的）跑完；轉錄進度一律從各會議的 `run.log` 解析（app.py 重開後仍看得到） |
 | `static/tailwind.css` → `static/app.css` | 兩個頁面共用的樣式：Tailwind v4，`tailwind.css` 是來源（逐字稿行、按鈕等 JS 動態產生的元件定義成 class），編好的 `app.css` 進 git，使用者不用建置 |
 | `docs/install.md`、`utils/doctor.py`、`start.bat`／`start.sh` | 安裝：給 Claude Code 照做的安裝指南（固定下載網址與 SHA-256、要停下來問使用者的點）；自我檢查（必要／建議／選用，`--online` 驗金鑰，不印金鑰）；啟動捷徑（優先用 `.venv`，`app.py --open` 起來後開瀏覽器）。下載的網址、版本、檢查碼只寫在 `install.md`，whisper 的只寫在 `utils/engine.py`；`tests.yml` 照著裝 uv 與 ffmpeg，換版時兩處一起改 |
@@ -121,7 +121,7 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 - **後端**：用 Flask test client（`app.app.test_client()`），並把 `transcribe_gemini.call` 換成假函式，不實際呼叫 API。POST 要帶 `json=`（沒有內容也帶 `json={}`），不是 JSON 會被 `only_own_page()` 擋成 403。測試專案放在臨時資料夾，測完刪除。
 - **重建**：先建到暫存資料夾，比對舊專案的 `text`、`status`、`llm_suggestion` 沒有遺失，講者名稱沒有換人。
 - **切段**：用 `ffmpeg -f lavfi -i anullsrc` 產生指定長度的靜音檔測邊界（剛好整除、尾段很短、尾段剛好 2 分鐘）。
-- **前端**：在另一個 port 起測試站（不要動使用者正在用的 5077；`python app.py` 固定用 5077，測試站用 `python tests/ui/server.py`，5078 埠、40 行的假會議；要放別的資料就照它的寫法，把 `app.ROOT`、`recorder.MEETINGS`、`voiceprints.DB` 指到暫存資料夾），到瀏覽器實際操作；改了逐字稿欄的點選或版面，跑 `node tests/ui/click.mjs <截圖路徑>`：用真的滑鼠與鍵盤事件走一遍，每一項都要是「正常」（pytest 測不到這種，模擬的 click 不會因為版面移動而點空）；有時間競態的動作在同一段 JavaScript 內觸發。
+- **前端**：在另一個 port 起測試站（不要動使用者正在用的 5077；`python app.py` 固定用 5077，測試站用 `python tests/ui/server.py`，5078 埠、40 行的假會議；要放別的資料就照它的寫法，把 `app.ROOT`、`recorder.MEETINGS`、`voiceprints.DB` 指到暫存資料夾），到瀏覽器實際操作；改了逐字稿欄的點選或版面，跑 `node tests/ui/click.mjs <截圖路徑>`，改了整理稿或模式切換跑 `node tests/ui/readable.mjs <截圖路徑>`（每次都要重開測試站）：用真的滑鼠與鍵盤事件走一遍，每一項都要是「正常」（pytest 測不到這種，模擬的 click 不會因為版面移動而點空）；有時間競態的動作在同一段 JavaScript 內觸發。
 - **錄音**：測試時把 `recorder.MEETINGS` 改到暫存資料夾、`SEGMENT_SEC` 改小，並停用 `recorder.transcribe`（避免拿測試錄音呼叫 Gemini）；當機情境用 `proc.kill()` 模擬。音效裝置可以換成假的（`tests/test_recorder_tracks.py` 的 `FakeDevice`，ffmpeg 仍是真的）；真的裝置在 `tests/test_recorder_audio.py`，從全新的行程、照網頁請求的執行緒情況開錄。
 - **AI 建議類功能**（找錯字、猜名字、整理稿、會議紀錄）：先用假的 `correct_mod.suggest` 等函式測接受／全部接受／忽略／stale 與重建保留，再用真的模型跑一場確認品質；要在介面上看結果時用測試站（見「前端」），把那場會議複製進它的暫存資料夾。
 - **CER 回歸**：`python pipeline/compare.py a=<稿1> b=<稿2>`，重構後數字要和重構前相同。
@@ -129,7 +129,7 @@ source.* ─ffmpeg→ audio/16k.m4a ─(>28 分鐘切段)→ Gemini 加詞彙表
 ## 常用指令
 
 ```bash
-python pipeline/run.py meetings/<資料夾>            # 一個指令跑完（--no-whisper、--force、--model）
+python pipeline/run.py meetings/<資料夾>            # 一個指令跑完（--no-whisper、--no-readable、--force、--model）
 python app.py                                        # 校對工具 http://127.0.0.1:5077
 python pipeline/build_project.py <資料夾> <audio> --whisper <json> p1.txt:0 p2.txt:1560 ...
 python pipeline/compare.py gemini=<txt> whisper=<json> teams=<vtt>

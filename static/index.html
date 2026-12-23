@@ -29,7 +29,7 @@
     <div id="version" class="border-t border-slate-800"></div>
   </nav>
 
-  <!-- 中欄：逐字稿 -->
+  <!-- 中欄：整理稿或逐字稿（data-in 是哪個模式才看得到） -->
   <main class="flex min-h-0 min-w-0 flex-col bg-slate-50">
     <div class="border-b border-slate-200 bg-white px-6 pt-4">
       <div class="flex items-center gap-3">
@@ -39,35 +39,44 @@
           <div id="warn" class="mt-1 hidden text-xs text-amber-700"></div>
           <div id="pcNote" class="mt-1 hidden text-xs text-slate-500"></div>
         </div>
-        <div class="ml-auto h-1.5 w-40 shrink-0 rounded-full bg-slate-200"><div id="bar" class="h-full w-0 rounded-full bg-emerald-500"></div></div>
-        <button id="export" class="btn btn-primary shrink-0" title="匯出校對版（選存檔位置；會議資料夾也會留一份 corrected.md）">匯出</button>
+        <div id="modes" class="modes">
+          <button data-mode="readable" title="AI 理順過的內容：沒時間、只要知道講了什麼時用">整理稿</button><button data-mode="transcript" title="照抄原話、一行一行聽：要引用原話、有爭議、要很準時用">逐字稿</button>
+        </div>
+        <button id="export" class="btn btn-primary shrink-0"></button>
       </div>
-      <div id="filters" class="mt-3 flex items-center gap-5 overflow-x-auto">
+      <div data-in="readable" class="mt-3 flex items-center gap-3 pb-2">
+        <div id="readableStat" class="muted min-w-0 flex-1"></div>
+        <button id="makeReadable" class="btn btn-xs shrink-0" title="請 AI 重新整理；你改過、確認過的段落會留著">重新整理</button>
+      </div>
+      <div id="filters" data-in="transcript" class="mt-3 flex items-center gap-5 overflow-x-auto">
         <button class="tab on" data-f="all">全部 <span></span></button>
         <button class="tab" data-f="pending">未處理 <span></span></button>
         <button class="tab" data-f="suspect" title="與 whisper 差異大">可疑 <span class="text-amber-600"></span></button>
         <button class="tab" data-f="edited">已修改 <span></span></button>
         <button class="tab" data-f="sug">LLM 建議 <span></span></button>
         <button class="tab" data-f="fix">錯字建議 <span></span></button>
+        <div class="mb-2 ml-auto h-1.5 w-32 shrink-0 rounded-full bg-slate-200" title="校對進度"><div id="bar" class="h-full w-0 rounded-full bg-emerald-500"></div></div>
       </div>
     </div>
-    <div id="scroller" class="min-h-0 flex-1 overflow-auto px-6 py-4">
+    <div id="reader" data-in="readable" class="min-h-0 flex-1 overflow-auto px-6 py-4">
+      <article id="readableBody" class="reading"></article>
+    </div>
+    <div id="scroller" data-in="transcript" class="min-h-0 flex-1 overflow-auto px-6 py-4">
       <section id="list" class="mx-auto max-w-4xl divide-y divide-slate-200 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200"></section>
     </div>
     <div class="flex items-center gap-3 border-t border-slate-200 bg-white px-6 py-2">
       <span id="nowPlaying" class="muted w-56 truncate">尚未播放</span>
       <audio id="audio" controls preload="metadata" class="h-9 flex-1"></audio>
       <select id="rate" class="rounded-md px-1 py-0.5 text-xs ring-1 ring-slate-200" title="播放速度"><option>0.8</option><option selected>1</option><option>1.25</option><option>1.5</option></select>
-      <label class="flex items-center gap-1.5 text-xs whitespace-nowrap text-slate-500"><input type="checkbox" id="showWhisper" class="accent-indigo-600"> 顯示 whisper</label>
+      <label data-in="transcript" class="flex items-center gap-1.5 text-xs whitespace-nowrap text-slate-500"><input type="checkbox" id="showWhisper" class="accent-indigo-600"> 顯示 whisper</label>
     </div>
   </main>
 
-  <!-- 右欄：講者／AI 工具／整理稿／會議紀錄 -->
+  <!-- 右欄：講者／AI 工具（改的是逐字稿）／會議紀錄 -->
   <aside class="flex min-h-0 flex-col border-l border-slate-200 bg-white">
-    <div id="rtabs" class="flex gap-4 border-b border-slate-200 px-4 pt-3">
+    <div id="rtabs" class="flex gap-5 border-b border-slate-200 px-4 pt-3">
       <button class="tab on" data-tab="speakers">講者</button>
-      <button class="tab" data-tab="tools">AI 工具 <span id="glCount" class="ml-0.5 hidden rounded-full bg-indigo-100 px-1.5 text-xs text-indigo-700"></span></button>
-      <button class="tab" data-tab="readable">整理稿</button>
+      <button data-in="transcript" class="tab" data-tab="tools">AI 工具 <span id="glCount" class="ml-0.5 hidden rounded-full bg-indigo-100 px-1.5 text-xs text-indigo-700"></span></button>
       <button class="tab" data-tab="notes">會議紀錄</button>
     </div>
 
@@ -104,15 +113,6 @@
       </div>
     </div>
 
-    <div id="pane-readable" class="hidden min-h-0 flex-1 overflow-auto">
-      <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
-        <button id="makeReadable" class="btn" title="請 AI 把口語理順、分段。逐字稿不會被改">整理</button>
-        <button id="saveReadable" class="btn ml-auto hidden" title="把整理稿另存成 Markdown">另存</button>
-        <div id="readableStat" class="muted w-full"></div>
-      </div>
-      <div id="readableBody" class="notes p-4"></div>
-    </div>
-
     <div id="pane-notes" class="hidden min-h-0 flex-1 overflow-auto">
       <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
         <select id="tpl" class="rounded-lg px-2 py-1.5 ring-1 ring-slate-200"><option value="general">一般會議</option><option value="logic">業務邏輯</option></select>
@@ -142,7 +142,7 @@ const SPK_DOT = ['bg-sky-500', 'bg-violet-500', 'bg-rose-500', 'bg-teal-500', 'b
 const spkIdx = l => Math.max(0, Object.keys(P.speakers).sort().indexOf(l)) % SPK_TEXT.length;
 
 // ===== 左欄會議清單：標題、日期、校對進度 =====
-let OV = [], knownProjects = [], jobsTimer = null;
+let OV = [], knownProjects = [], jobsTimer = null, RUNNING = new Set();
 function renderNav(){
   const nav = $('#meetings'), y = nav.scrollTop;   // 每 10 秒會重畫，捲動位置要留著
   nav.innerHTML = OV.map(m => {
@@ -179,6 +179,10 @@ async function pollJobs(){
       + pend.map(k => item(k, `<button data-tr="${esc(k)}" class="shrink-0 cursor-pointer rounded-md bg-slate-700 px-2 py-0.5 text-xs text-slate-200 hover:bg-slate-600 disabled:opacity-60">開始轉錄</button>`, '')).join('');
     $('#jobsSec').classList.toggle('hidden', !(pend.length || running.length || queued.length || failed.length));
     await refreshProjectList();
+    // 逐字稿一好就能打開，整理稿晚一兩分鐘：正在看的這場做好了就補上
+    const was = RUNNING.has(name);
+    RUNNING = new Set(running.map(([k]) => k));
+    if (!READ && (was || RUNNING.has(name))) { await refreshReadable(); if (READ) toast('整理稿好了'); }
   } catch (e) {}
   clearTimeout(jobsTimer); jobsTimer = setTimeout(pollJobs, 10000);   // 只保留一個排程
 }
@@ -197,7 +201,9 @@ async function loadProjects(){
 }
 async function loadProject(n){
   name = n; localStorage.setItem('proj', n);
-  P = await (await fetch('/api/project/'+n)).json();
+  const [p, r] = await Promise.all(['/api/project/' + encodeURIComponent(n), readUrl(n)].map(async u => (await fetch(u)).json()));
+  if (n !== name) return;                            // 等的時候又點了別場，以後來那場為準
+  P = p; READ = r; readAt = null;
   assignShots();
   $('#vpMatch').classList.toggle('hidden', !P.voiceprint_available);
   audio.src = '/audio/'+n; audio.playbackRate = parseFloat($('#rate').value); stopAt = null;
@@ -219,10 +225,52 @@ async function loadProject(n){
   if (m.screen_aligned_by === 'none') notes.push('畫面和錄音對不上時間，縮圖的位置可能不準。');
   $('#pcNote').textContent = notes.join(' ');
   $('#pcNote').classList.toggle('hidden', !notes.length);
-  focusId = null; renderNav(); renderSpeakers(); renderList(); updateStat(); scroller.scrollTop = 0;
+  focusId = null; renderNav(); renderSpeakers(); renderList(); renderReadable(); scroller.scrollTop = reader.scrollTop = 0;
+  // 每場記住上次用哪一種；第一次打開的看有沒有整理稿，以前轉好、還沒整理的照舊開逐字稿
+  setMode(localStorage.getItem('mode:' + n) || (r ? 'readable' : 'transcript'), false);
   if (curTab === 'notes') openNotes();
-  if (curTab === 'readable') openReadable();
 }
+
+// ===== 兩種模式：整理稿（沒時間、只要知道講了什麼）、逐字稿（逐行精修） =====
+let MODE = 'transcript';
+const reader = $('#reader');
+function setMode(m, remember = true){
+  MODE = m;
+  if (remember) localStorage.setItem('mode:' + name, m);
+  document.querySelectorAll('[data-in]').forEach(x => x.classList.toggle('hidden', x.dataset.in !== m));
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('#export').textContent = m === 'readable' ? '匯出整理稿' : '匯出逐字稿';
+  $('#export').disabled = m === 'readable' && !READ;
+  $('#export').title = m === 'readable' ? '把整理稿存成 Markdown（選存檔位置）' : '匯出校對版（選存檔位置；會議資料夾也會留一份 corrected.md）';
+  if (m === 'readable' && curTab === 'tools') showTab('speakers');
+  updateStat();
+}
+// 目前看到的第一行或第一段：切換時停在會議的同一個地方
+const topShown = (box, sel) => [...box.querySelectorAll(sel)].find(x => x.getBoundingClientRect().bottom > box.getBoundingClientRect().top + 24);
+async function switchMode(m){
+  if (m === MODE) return;
+  if (m === 'transcript') {
+    //====================================
+    // 整理稿 → 逐字稿：到這一段對應的第一行
+    //====================================
+    const el = topShown(reader, '.para'), q = el && READ?.paragraphs[+el.dataset.i];
+    setMode(m);
+    if (!q) return;
+    if (!rowEl(q.from)) setFilter('all');
+    focusRow(q.from);
+  } else {
+    //====================================
+    // 逐字稿 → 整理稿：剛才可能改過字，重新抓一次再到那一段
+    //====================================
+    const el = topShown(scroller, '.row'), id = el ? +el.dataset.id : 0, n = name;
+    setMode(m);
+    await refreshReadable();
+    if (n !== name || !READ) return;
+    const i = READ.paragraphs.findIndex(q => q.to >= id);
+    if (i > 0) paraEl(i).scrollIntoView({block: 'start'});
+  }
+}
+$('#modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) switchMode(b.dataset.mode); });
 // 畫面時間軸：每行對應「開始前 3 秒內最近的一張關鍵畫面」；畫面內容換了的那一行才顯示縮圖
 const shotOf = {};
 function assignShots(){
@@ -248,7 +296,7 @@ function updateStat(){
   $('#bar').style.width = (100*done/total).toFixed(1)+'%';
   const m = OV.find(x => x.name === name);
   const dur = m?.duration ? `${Math.round(m.duration / 60)} 分鐘 · ` : '';
-  $('#meta').textContent = `${m?.date ? m.date + ' · ' : ''}${dur}${Object.keys(P.speakers).length} 位講者 · 已處理 ${done} / ${total}`;
+  $('#meta').textContent = `${m?.date ? m.date + ' · ' : ''}${dur}${Object.keys(P.speakers).length} 位講者${MODE === 'readable' ? '' : ` · 已處理 ${done} / ${total}`}`;
   document.querySelectorAll('#filters .tab').forEach(b => { b.querySelector('span').textContent = segs.filter(FILTERS[b.dataset.f]).length; });
   if (m && m.done !== done) { m.done = done; renderNav(); }
   syncUndoFillers();
@@ -260,6 +308,8 @@ function setFilter(f){
 }
 $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f); });
 
+// 改名、合併之後：逐字稿與整理稿都要換
+function speakersChanged(){ renderSpeakers(); renderList(true); refreshReadable(); }
 function renderSpeakers(){
   const labels = Object.keys(P.speakers).sort();
   const counts = {}; P.segments.forEach(s=>counts[s.speaker]=(counts[s.speaker]||0)+1);
@@ -278,14 +328,14 @@ function renderSpeakers(){
   $('#speakers').querySelectorAll('input[data-act=rename]').forEach(inp=>inp.addEventListener('change', async e=>{
     const l = e.target.closest('.spk').dataset.l, nm = e.target.value.trim();
     P.speakers = await api(`/api/project/${name}/speakers`, {op:'rename', label:l, name:nm});
-    renderSpeakers(); renderList(true); toast('已更名'); loadGl();
+    speakersChanged(); toast('已更名'); loadGl();
     if (nm && P.voiceprint_available) checkVoiceWarning(name, l, nm);
   }));
   $('#speakers').querySelectorAll('select[data-act=merge]').forEach(sel=>sel.addEventListener('change', async e=>{
     const src = e.target.closest('.spk').dataset.l, dst = e.target.value; if(!dst) return;
     if(!confirm(`把 ${src} 的所有行改為 ${spkName(dst)}（${dst}）？`)) { e.target.value=''; return; }
     P.speakers = await api(`/api/project/${name}/speakers`, {op:'merge', src, dst});
-    P.segments.forEach(s=>{ if(s.speaker===src) s.speaker=dst; }); renderSpeakers(); renderList(true); updateStat(); toast('已合併');
+    P.segments.forEach(s=>{ if(s.speaker===src) s.speaker=dst; }); speakersChanged(); updateStat(); toast('已合併');
   }));
 }
 // 取名後聲紋在背景學（長會議要十幾秒），學不進去（聲音更像別人）的警告晚一點才會寫進專案
@@ -344,11 +394,11 @@ function autosize(t){ if (NATIVE_SIZING) return; t.style.height='auto'; t.style.
 function rowEl(id){ return $(`.row[data-id="${id}"]`); }
 function seg(id){ return P.segments[id]; }
 
-function playSeg(id, from){
+function playSeg(id){
   const s = seg(id); focusRow(id);
-  audio.currentTime = Math.max(0, (from ?? s.start) - 0.8); stopAt = s.end + 0.5; audio.play();
+  audio.currentTime = Math.max(0, s.start - 0.8); stopAt = s.end + 0.5; audio.play();
   document.querySelectorAll('.row.playing').forEach(r=>r.classList.remove('playing')); rowEl(id)?.classList.add('playing');
-  $('#nowPlaying').textContent = `播放 ${fmt(from ?? s.start)} – ${fmt(s.end)}  ${spkName(s.speaker)}`;
+  $('#nowPlaying').textContent = `播放 ${fmt(s.start)} – ${fmt(s.end)}  ${spkName(s.speaker)}`;
 }
 audio.addEventListener('timeupdate', ()=>{ if (stopAt!=null && audio.currentTime >= stopAt){ audio.pause(); stopAt=null; } });
 // scroll=false：滑鼠點的時候用。按下的瞬間就會進到這裡，這時捲動的話，放開滑鼠就不在原本的按鈕上了，瀏覽器不算點到按鈕
@@ -410,6 +460,12 @@ $('#list').addEventListener('change', e=>{
 $('#list').addEventListener('focusin', e=>{ const row=e.target.closest('.row'); if(row) focusRow(+row.dataset.id, false); });
 
 document.addEventListener('keydown', e=>{
+  // 整理稿模式只留播放：接受、重聽改的是看不到的逐字稿
+  if (MODE === 'readable') {
+    if (e.ctrlKey && e.code==='Space' && READ) { e.preventDefault(); if (!audio.paused) audio.pause(); else playPara(readAt ?? +(topShown(reader, '.para')?.dataset.i ?? 0)); }
+    else if (e.key==='Escape') { audio.pause(); stopAt=null; }
+    return;
+  }
   if (focusId==null) return;
   if (e.ctrlKey && e.code==='Space') { e.preventDefault(); if (!audio.paused && rowEl(focusId)?.classList.contains('playing')) audio.pause(); else playSeg(focusId); }
   else if (e.ctrlKey && e.key==='Enter') { e.preventDefault(); acceptAndNext(focusId).then(n=>{ if (n!=null) rowEl(n)?.querySelector('textarea')?.focus(); }); }
@@ -423,11 +479,10 @@ document.addEventListener('keydown', e=>{
 let curTab = 'speakers';
 function showTab(t){
   curTab = t;
-  $('#layout').classList.toggle('wide', t === 'readable');   // 整理稿是拿來整份讀的，右欄要寬一點
   document.querySelectorAll('#rtabs .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  for (const p of ['speakers', 'tools', 'readable', 'notes']) $('#pane-' + p).classList.toggle('hidden', p !== t);
+  for (const p of ['speakers', 'tools', 'notes']) $('#pane-' + p).classList.toggle('hidden', p !== t);
 }
-$('#rtabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'notes') openNotes(); else if (b.dataset.tab === 'readable') openReadable(); else showTab(b.dataset.tab); });
+$('#rtabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'notes') openNotes(); else showTab(b.dataset.tab); });
 
 // ===== 會議紀錄：每條附時間點，點了跳到逐字稿該行播放；「待確認」作答後重新整理 =====
 let NOTES = null;
@@ -491,67 +546,151 @@ $('#notesBody').addEventListener('click', e => {
   runNotes({answers}, '依回答重新整理');
 });
 
-// ===== 整理稿：把口語理順的版本，點時間跳到逐字稿那一行並從那裡播放 =====
-const READABLE_HINT = '還沒有整理稿。按「整理」，AI 會把口語理順、依話題分段，方便整場讀一遍；逐字稿不會被改。一小時的會議約 1～2 分鐘。';
+// ===== 整理稿：把口語理順的版本，點時間從那裡播放 =====
 const readableBusy = new Set();                      // 正在整理的會議：整理要好幾分鐘，中間可以去看別場
-function renderReadable(r){
+let READ = null, readAt = null;                      // 這一場的整理稿、最後播放或修改的是第幾段
+const readUrl = (n = name) => `/api/project/${encodeURIComponent(n)}/readable`;
+const needCheck = q => q.shaky || q.added.length > 0;
+const paraEl = i => $(`.para[data-i="${i}"]`);
+function paraHtml(q, i){
   //====================================
-  // 按鈕與狀態
+  // 要使用者做的事、已經做了什麼
   //====================================
-  const busy = readableBusy.has(name), m = r?._meta || {}, qs = r?.paragraphs || [];
-  $('#makeReadable').disabled = busy;
-  $('#makeReadable').textContent = r ? '重新整理' : '整理';
-  $('#saveReadable').classList.toggle('hidden', !r);
-  const check = q => q.shaky || q.added.length, shaky = qs.filter(check).length, changed = qs.filter(q => q.changed).length;
-  $('#readableStat').textContent = busy ? '整理中…一小時的會議約 1～2 分鐘，可以先去看別場' : !r ? '' : [m.generated,
-    m.compared ? (shaky ? `${shaky}／${qs.length} 段要聽原音確認` : '') : '沒有 whisper 對照，看不出哪些段落可能聽錯',
-    changed ? `${changed} 段的逐字稿後來改過，要更新請重新整理` : ''].filter(Boolean).join('；');
+  const why = [q.shaky ? '兩個語音引擎聽到的差很多' : '', q.added.length ? `原話裡沒有「${esc(q.added.join('、'))}」，可能是 AI 猜的` : ''].filter(Boolean).join('；');
+  const notes = [q.raw && !q.checked ? '這一行 AI 沒有整理到，放的是原文' : '', q.thin && !q.checked ? '這段縮得很短，細節請看逐字稿' : '',
+    q.changed ? '這段的逐字稿後來改過' : ''].filter(Boolean).map(t => `<div class="muted">${t}</div>`).join('');
   //====================================
-  // 段落
+  // 組成一段
   //====================================
-  const text = t => esc(t).replace(/〔[^〕]*〕/g, x => `<mark>${x}</mark>`);
-  $('#readableBody').innerHTML = !r ? `<p class="muted">${READABLE_HINT}</p>` : qs.map(q =>
-    (q.heading ? `<h3>${esc(q.heading)}</h3>` : '')
-    + `<div class="para${check(q) ? ' shaky' : ''}"><span class="ts" data-s="${q.start}">[${esc(q.time)}]</span><b class="${SPK_TEXT[spkIdx(q.speaker)]}">${esc(spkName(q.speaker))}</b>`
-    + `<p>${text(q.text)}</p>`
-    + (q.shaky ? '<div class="hint">⚠ 兩個語音引擎聽到的差很多，請聽原音確認</div>' : '')
-    + (q.added.length ? `<div class="hint">⚠ 原話裡沒有「${esc(q.added.join('、'))}」，可能是 AI 猜的，請聽原音確認</div>` : '')
-    + (q.thin ? '<div class="muted">這段縮得很短，細節請看逐字稿</div>' : '')
-    + (q.raw ? '<div class="muted">這一行 AI 沒有整理到，放的是原文</div>' : '')
-    + (q.changed ? '<div class="muted">這段的逐字稿後來改過</div>' : '') + '</div>').join('');
+  return `<div class="para${needCheck(q) ? ' shaky' : ''}" data-i="${i}"><div class="phead"><span class="ts" data-s="${q.start}">[${esc(q.time)}]</span><b class="${SPK_TEXT[spkIdx(q.speaker)]}">${esc(spkName(q.speaker))}</b></div>`
+    + `<p title="點一下就能改">${esc(q.text).replace(/〔[^〕]*〕/g, x => `<mark>${x}</mark>`)}</p>`
+    + (why ? `<div class="hint">⚠ ${why}，請聽原音確認 <button class="link" data-do="ok" title="聽過了，內容沒有錯：不再提醒">沒問題</button></div>` : '') + notes
+    + (q.edited ? '<div class="muted">已修改 <button class="link" data-do="revert">還原成 AI 的版本</button></div>' : '') + '</div>';
 }
-async function openReadable(){
-  showTab('readable');
-  const n = name, r = await (await fetch(`/api/project/${encodeURIComponent(n)}/readable`)).json();
-  if (n === name) renderReadable(r);
+function renderReadStat(){
+  const m = READ?._meta || {}, qs = READ?.paragraphs || [], count = f => qs.filter(f).length;
+  $('#readableStat').textContent = readableBusy.has(name) ? '整理中…一小時的會議約 1～2 分鐘，可以先去看別場' : !READ ? '' : [`${m.generated} 由 AI 整理，不是原話`,
+    m.compared ? (count(needCheck) ? `${count(needCheck)}／${qs.length} 段可能聽錯` : '') : '沒有 whisper 對照，看不出哪些段落可能聽錯',
+    count(q => q.changed) ? `${count(q => q.changed)} 段的逐字稿後來改過，要更新請重新整理` : '', '點文字可以直接改'].filter(Boolean).join('；');
+}
+function renderReadable(){
+  //====================================
+  // 按鈕
+  //====================================
+  const busy = readableBusy.has(name), making = !READ && RUNNING.has(name);
+  $('#makeReadable').disabled = busy || making;
+  $('#makeReadable').textContent = READ ? '重新整理' : '整理';
+  $('#export').disabled = MODE === 'readable' && !READ;
+  //====================================
+  // 內容
+  //====================================
+  $('#readableBody').innerHTML = READ ? READ.paragraphs.map((q, i) => (q.heading ? `<h3>${esc(q.heading)}</h3>` : '') + paraHtml(q, i)).join('')
+    : `<p class="muted">${making ? '這場還在處理，整理稿做好會自動出現。' : '這場還沒有整理稿。按右上方的「整理」，AI 會把口語理順、依話題分段，方便整場讀一遍；逐字稿不會被改。一小時的會議約 1～2 分鐘。'}</p>`;
+  renderReadStat();
+}
+async function refreshReadable(){
+  const n = name, r = await (await fetch(readUrl(n))).json();
+  if (n === name) { READ = r; renderReadable(); }
+}
+function playPara(i){
+  //====================================
+  // 播到這一段結束：一行拆成好幾段時，到下一段開始
+  //====================================
+  const q = READ.paragraphs[i], next = READ.paragraphs[i + 1];
+  const end = next && next.from === q.from && next.start > q.start ? next.start : seg(q.to)?.end ?? q.start + 30;
+  readAt = i;
+  audio.currentTime = Math.max(0, q.start - 0.8); stopAt = end + 0.5; audio.play();
+  //====================================
+  // 標出播到哪一段
+  //====================================
+  document.querySelectorAll('.para.playing').forEach(x => x.classList.remove('playing')); paraEl(i)?.classList.add('playing');
+  $('#nowPlaying').textContent = `播放 ${fmt(q.start)} – ${fmt(end)}  ${spkName(q.speaker)}`;
 }
 $('#makeReadable').addEventListener('click', async () => {
   //====================================
   // 整理：中間切到別場也不會顯示到別場去
   //====================================
-  const n = name;
+  const n = name, redo = (READ?.paragraphs || []).filter(q => q.checked && q.changed).length;
+  if (redo && !confirm(`你改過或確認過的段落會留著，但其中 ${redo} 段的逐字稿後來也改了，這幾段會重做。\n目前這一版會另存成會議資料夾的 readable.prev.json。繼續？`)) return;
   readableBusy.add(n);
-  $('#makeReadable').disabled = true;
-  $('#readableStat').textContent = '整理中…一小時的會議約 1～2 分鐘，可以先去看別場';
+  renderReadable();
   let failed = '';
-  try { await api(`/api/project/${encodeURIComponent(n)}/readable`); toast('整理稿好了'); }
+  try { const r = await api(readUrl(n)); toast('整理稿好了' + (r._meta.kept ? `，你改過的 ${r._meta.kept} 段留著` : '')); }
   catch (e) { failed = `整理失敗：${e.message.slice(0, 80)}`; toast(failed); }
   readableBusy.delete(n);
   //====================================
   // 還在看這一場才更新畫面
   //====================================
-  if (n !== name || curTab !== 'readable') return;
-  await openReadable();
+  if (n !== name) return;
+  await refreshReadable();
   if (failed) $('#readableStat').textContent = failed;
 });
-$('#saveReadable').addEventListener('click', async () => {
-  try {
-    const saved = await saveMd(`${name}_整理稿.md`,
-      async () => (await (await fetch(`/api/project/${encodeURIComponent(name)}/readable/md`)).json()).text);
-    if (saved) toast(`已另存 ${saved}`);
-  } catch (e) { toast('另存失敗：' + e.message.slice(0, 80)); }
+// 滑鼠還按著的時候不能換掉畫面上的元素：放開時已經不在原本的按鈕上，瀏覽器不算點到
+let pressing = false;
+addEventListener('pointerdown', () => pressing = true, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => pressing = false, true);
+const released = () => pressing ? new Promise(r => addEventListener('pointerup', () => setTimeout(r), {once: true})) : Promise.resolve();
+async function amendPara(i, patch){
+  //====================================
+  // 存檔；失敗時把打的字留在畫面上
+  //====================================
+  const n = name, r = READ;
+  let q;
+  try { q = await api(`${readUrl(n)}/${i}`, {id: r._meta.id, ...patch}); }
+  catch (e) { let m = e.message; try { m = JSON.parse(m).error; } catch {} toast('沒有存到：' + m.slice(0, 80)); return false; }
+  //====================================
+  // 還是同一份才更新畫面
+  //====================================
+  r.paragraphs[i] = q;
+  await released();
+  if (r !== READ || n !== name) return true;
+  const el = paraEl(i); if (el) el.outerHTML = paraHtml(q, i);
+  renderReadStat();
+  return true;
+}
+function editPara(i){
+  //====================================
+  // 文字換成輸入框，講者換成選單
+  //====================================
+  const el = paraEl(i), q = READ.paragraphs[i];
+  el.classList.add('editing');
+  el.querySelector('b').outerHTML = `<select>${Object.keys(P.speakers).sort().map(l => `<option value="${esc(l)}"${l === q.speaker ? ' selected' : ''}>${esc(spkName(l))}</option>`).join('')}</select>`;
+  el.querySelector('p').outerHTML = `<textarea rows="1">${esc(q.text)}</textarea>`;
+  const ta = el.querySelector('textarea');
+  autosize(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  readAt = i;
+}
+async function closePara(el, keep){
+  if (!el.classList.contains('editing') || el.dataset.closing) return;
+  el.dataset.closing = 1;                            // 換掉輸入框的瞬間會再觸發一次 focusout，沒有這個記號，按 Esc 取消的字會被存起來
+  //====================================
+  // 有改才存；沒改或取消就換回原本的樣子
+  //====================================
+  const i = +el.dataset.i, q = READ.paragraphs[i], text = el.querySelector('textarea').value.trim(), speaker = el.querySelector('select').value;
+  if (keep && (text !== q.text || speaker !== q.speaker)) {
+    if (!await amendPara(i, {text, speaker})) delete el.dataset.closing;
+    return;
+  }
+  await released();
+  if (el.isConnected) el.outerHTML = paraHtml(q, i);
+}
+$('#readableBody').addEventListener('click', e => {
+  const el = e.target.closest('.para'); if (!el) return;
+  if (e.target.closest('.ts')) return playPara(+el.dataset.i);
+  if (readableBusy.has(name)) return e.target.closest('p, button') && toast('正在重新整理，好了再改');
+  const act = e.target.closest('[data-do]')?.dataset.do;
+  if (act) return amendPara(+el.dataset.i, act === 'ok' ? {checked: true} : {revert: true});
+  if (e.target.closest('p') && !getSelection().toString()) editPara(+el.dataset.i);     // 選字是要複製，不是要改
 });
-$('#readableBody').addEventListener('click', e => { const t = e.target.closest('.ts'); if (t) jumpTo(+t.dataset.s, true); });
+// 改的時候點這一段的時間，邊聽邊改，輸入框不能因此關掉
+$('#readableBody').addEventListener('mousedown', e => { if (e.target.closest('.editing .ts')) e.preventDefault(); });
+$('#readableBody').addEventListener('focusout', e => { const el = e.target.closest('.para.editing'); if (el && !el.contains(e.relatedTarget)) closePara(el, true); });
+$('#readableBody').addEventListener('input', e => { if (e.target.matches('.para textarea')) autosize(e.target); });
+$('#readableBody').addEventListener('keydown', e => {
+  const el = e.target.closest('.para.editing'); if (!el) return;
+  if (e.key === 'Escape') { e.stopPropagation(); closePara(el, false); }
+  else if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); closePara(el, true); }   // 不能傳出去：外面是「接受逐字稿這一行」
+});
 
 // ===== AI 錯字建議：只列建議，使用者按接受才改；「全部接受」一次處理全場同一組 =====
 const pendingFixes = s => (s.fixes || []).filter(f => f.status === 'pending');
@@ -635,7 +774,7 @@ $('#vpMatch').addEventListener('click', async () => {
   try {
     const r = await api(`/api/project/${name}/voiceprint/match`, {});
     Object.assign(P, {speakers: r.speakers, name_suggestions: r.name_suggestions, speaker_purity: r.speaker_purity});
-    renderSpeakers(); renderList(true);
+    speakersChanged();
     const sug = r.name_suggestions.filter(x => x.voiceprint).length;
     toast(r.auto || sug ? `自動帶入 ${r.auto} 位${sug ? `，另有 ${sug} 則建議請確認` : ''}` : '沒有比對到夠像的已知講者');
   } catch (e) { toast('失敗：' + e.message.slice(0, 80)); }
@@ -645,7 +784,7 @@ $('#speakers').addEventListener('click', async e => {
   if (e.target.dataset.vp === 'reject') {
     const l = e.target.closest('.spk').dataset.l, old = P.speakers[l].name;
     P.speakers = await api(`/api/project/${name}/voiceprint/reject`, {label: l});
-    renderSpeakers(); renderList(true); toast(`已移除「${old}」，這位講者之後不會再自動帶入他`);
+    speakersChanged(); toast(`已移除「${old}」，這位講者之後不會再自動帶入他`);
     return;
   }
   const t = e.target.closest('.ts-link'); if (t) return jumpTo(toSec(t.dataset.t));
@@ -655,11 +794,11 @@ $('#speakers').addEventListener('click', async e => {
     const dst = e.target.dataset.into;
     P.speakers = await api(`/api/project/${name}/speakers`, {op: 'merge', src: l, dst});
     P.segments.forEach(s => { if (s.speaker === l) s.speaker = dst; });
-    renderList(true); updateStat(); toast(`已把 ${l} 合併到 ${spkName(dst)}`);
+    speakersChanged(); updateStat(); toast(`已把 ${l} 合併到 ${spkName(dst)}`);
   }
   if (op === 'apply') {
     await api(`/api/project/${name}/speakers`, {op: 'rename', label: l, name: nm});
-    P.speakers[l].name = nm; renderList(true); toast(`已更名為 ${nm}`); loadGl();
+    P.speakers[l].name = nm; speakersChanged(); toast(`已更名為 ${nm}`); loadGl();
   }
   P.name_suggestions = await api(`/api/project/${name}/name_suggestions/dismiss`, {speaker: l, name: nm});
   renderSpeakers();
@@ -696,16 +835,23 @@ $('#searchPanel').addEventListener('click', async e => {
   const p = el.dataset.p, id = +el.dataset.id;
   showSearch(false);
   if (p !== name) await loadProject(p);
+  setMode('transcript', false);       // 搜尋找的是逐字稿；只是去看一下，不改這一場記住的模式
   if (!rowEl(id)) setFilter('all');   // 被篩選隱藏時先顯示全部
   focusRow(id); audio.currentTime = seg(id).start;
 });
 
-function jumpTo(sec, exact = false){                  // exact：從那一秒開始播，不是從那一行的開頭（一行可能好幾分鐘）
+function jumpTo(sec){
   if (sec == null) return;
-  let id = P.segments[0].id;                       // 時間點對到開始時間不晚於它的最後一行
-  for (const s of P.segments) { if (s.start <= sec + (exact ? 0.05 : 2)) id = s.id; else break; }
+  // 時間點對到開始時間不晚於它的最後一段或最後一行；容許模型取整造成的 2 秒誤差
+  if (MODE === 'readable' && READ) {
+    const i = Math.max(0, READ.paragraphs.findLastIndex(q => q.start <= sec + 2));
+    paraEl(i).scrollIntoView({block: 'center'});
+    return playPara(i);
+  }
+  let id = P.segments[0].id;
+  for (const s of P.segments) { if (s.start <= sec + 2) id = s.id; else break; }
   if (!rowEl(id)) setFilter('all');                 // 被篩選隱藏時先顯示全部
-  playSeg(id, exact ? sec : undefined);
+  playSeg(id);
 }
 $('#showWhisper').addEventListener('change', ()=>renderList(true));
 $('#rate').addEventListener('change', e=>audio.playbackRate=parseFloat(e.target.value));
@@ -739,6 +885,13 @@ async function saveMd(fileName, getText){
   return handle ? handle.name : fileName;
 }
 $('#export').addEventListener('click', async ()=>{
+  if (MODE === 'readable') {
+    try {
+      const saved = await saveMd(`${name}_整理稿.md`, async () => (await (await fetch(readUrl() + '/md')).json()).text);
+      if (saved) toast(`已匯出 ${saved}`);
+    } catch (e) { toast('匯出失敗：' + e.message.slice(0, 80)); }
+    return;
+  }
   let r;
   const saved = await saveMd(`${name}_校對版.md`, async () => (r = await api(`/api/project/${name}/export`)).text);
   if (saved) toast(`已匯出 ${saved}（修改 ${r.corrections} 行，處理 ${r.done}/${r.total}；會議資料夾也留了一份）`);

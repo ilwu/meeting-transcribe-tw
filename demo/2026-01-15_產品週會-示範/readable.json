@@ -7,9 +7,12 @@
    "to": 0,
    "text": "我們開始今天的產品週會。今天主要是看 BPM 專案的進度，小明你先報告一下。",
    "start": 0.0,
-   "sig": "738ccdbf3365",
+   "sig": "30f59c774acf",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    0
+   ]
   },
   {
    "heading": "",
@@ -18,9 +21,12 @@
    "to": 1,
    "text": "上週費用請領單的流程已經上線了，目前有 32 張單據在簽核中，還沒有收到問題回報。",
    "start": 7.0,
-   "sig": "43fb03e1c3d4",
+   "sig": "9d3d0d9a7a01",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    1
+   ]
   },
   {
    "heading": "",
@@ -29,9 +35,12 @@
    "to": 2,
    "text": "不錯。那請假單跟出差單呢？",
    "start": 15.7,
-   "sig": "e8886d732c91",
+   "sig": "46783f219e9c",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    2
+   ]
   },
   {
    "heading": "",
@@ -40,9 +49,12 @@
    "to": 3,
    "text": "請假單預計這個禮拜五上線，出差單還在等管控點的規則確認。",
    "start": 18.6,
-   "sig": "049d95493ae2",
+   "sig": "28bc27eaedca",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    3
+   ]
   },
   {
    "heading": "",
@@ -51,9 +63,12 @@
    "to": 4,
    "text": "管控點這邊是卡在哪裡？",
    "start": 27.3,
-   "sig": "d1cb3090d78c",
+   "sig": "92dff383c25a",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    4
+   ]
   },
   {
    "heading": "",
@@ -62,9 +77,12 @@
    "to": 5,
    "text": "主要是金額超過 5 萬的單據要不要多一關主管簽核，財務那邊還沒決定。",
    "start": 29.6,
-   "sig": "81d33710a24e",
+   "sig": "cd94ef38cf03",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    5
+   ]
   },
   {
    "heading": "",
@@ -73,9 +91,12 @@
    "to": 6,
    "text": "了解。那這個我會後去跟財務確認，下週三之前給你答案。",
    "start": 35.2,
-   "sig": "10c23f4486b0",
+   "sig": "d7ae4bd5fa09",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    6
+   ]
   },
   {
    "heading": "ERP API 變更與測試",
@@ -84,9 +105,12 @@
    "to": 7,
    "text": "謝謝 Amy。另外有一件事，ERP 那邊的 API 上週改版，我們串接的欄位有變。我已經調整好了，但是還需要有人幫忙測試。",
    "start": 39.7,
-   "sig": "9ff72f5c1a2c",
+   "sig": "b16c9d13cea0",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    7
+   ]
   },
   {
    "heading": "",
@@ -95,9 +119,12 @@
    "to": 8,
    "text": "測試的部分我請測試組的同仁支援，你把測試案例整理給我。",
    "start": 49.3,
-   "sig": "954637cc44df",
+   "sig": "8c1df2103c53",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    8
+   ]
   },
   {
    "heading": "",
@@ -106,9 +133,12 @@
    "to": 9,
    "text": "沒問題，我明天中午以前寄出來。",
    "start": 54.2,
-   "sig": "89402429e130",
+   "sig": "043998b21dd7",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    9
+   ]
   },
   {
    "heading": "",
@@ -117,9 +147,12 @@
    "to": 10,
    "text": "還有，範例公司的測試帳號月底會到期，記得先申請展延。",
    "start": 56.6,
-   "sig": "456d481dbe82",
+   "sig": "77978a358677",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    10
+   ]
   },
   {
    "heading": "",
@@ -128,9 +161,12 @@
    "to": 11,
    "text": "這個我差點忘了，我今天就去申請。",
    "start": 63.2,
-   "sig": "2ad67aa2234b",
+   "sig": "48b6b06f7d43",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    11
+   ]
   },
   {
    "heading": "",
@@ -139,9 +175,12 @@
    "to": 12,
    "text": "最後確認一下：請假單禮拜五上線，出差單等財務的答案，ERP 的測試案例明天中午前給我。還有沒有其他問題？",
    "start": 66.4,
-   "sig": "a21129bbb8da",
+   "sig": "2f81973cbb4f",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    12
+   ]
   },
   {
    "heading": "",
@@ -150,9 +189,12 @@
    "to": 13,
    "text": "沒有了。",
    "start": 77.3,
-   "sig": "044403db6f2d",
+   "sig": "2fe092571b44",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    13
+   ]
   },
   {
    "heading": "",
@@ -161,9 +203,12 @@
    "to": 14,
    "text": "好，今天就先到這裡，謝謝。",
    "start": 79.1,
-   "sig": "025cf4a738cf",
+   "sig": "fb28aa364e8b",
    "added": [],
-   "thin": false
+   "thin": false,
+   "lines": [
+    14
+   ]
   }
  ],
  "_meta": {
@@ -171,6 +216,7 @@
   "seconds": 16,
   "missed": 0,
   "edited_segments": 0,
-  "total_segments": 15
+  "total_segments": 15,
+  "id": "demo"
  }
 }

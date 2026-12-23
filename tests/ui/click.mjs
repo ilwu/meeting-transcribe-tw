@@ -2,24 +2,10 @@
 // 改了 static/index.html 的點選或版面之後跑一次，每一項都要是「正常」。
 // 用法：先開測試站 python tests/ui/server.py（5078，假資料），再 node tests/ui/click.mjs <截圖要存的路徑，不含 .png>。需要 Chrome 或 Edge。
 // 每次都要重開測試站：上一輪會把幾行改成已接受，不重開的話那幾項怎麼按都會顯示正常。
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { open } from './browser.mjs';
 const shot = process.argv[2];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
-const chrome = spawn(exe, ['--headless=new', '--remote-debugging-port=9333', '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'ui-')), '--window-size=1500,900', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
-let ws, seq = 0; const wait = new Map();
-for (let i = 0; i < 60 && !ws; i++) {
-  await sleep(250);
-  try { const t = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(x => x.type === 'page'); ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); } catch { ws = null; }
-}
-ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id); } };
-const cdp = (method, params = {}) => new Promise(r => { const id = ++seq; wait.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
-const js = async e => { const r = await cdp('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
-const mouse = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
-const center = sel => js(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
+const { cdp, js, mouse, center, sleep, say, close } = await open(9333);
 const load = async () => { await cdp('Page.navigate', { url: 'http://127.0.0.1:5078/#2026-01-05_測試會議' }); await sleep(500); await cdp('Page.reload'); for (let i = 0; i < 40; i++) { await sleep(200); if (await js(`document.querySelectorAll('.row').length`) === 40) break; } await sleep(300); };
 // 像人一樣：先滑到那一行，再滑到按鈕上，按下，隔一下放開
 const click = async (id, sel) => {
@@ -32,8 +18,6 @@ const click = async (id, sel) => {
 const status = id => js(`P.segments[${id}].status`);
 const focus = () => js(`+(document.querySelector('.row.focus')?.dataset.id ?? -1)`);
 const top = id => js(`document.querySelector('.row[data-id="${id}"]').getBoundingClientRect().top`);
-const say = (ok, what, more = '') => console.log(ok ? '正常' : '有問題', '｜', what, more);
-await cdp('Page.enable'); await cdp('Runtime.enable');
 
 //------------------------------------------------------------------------
 await load();
@@ -77,4 +61,4 @@ await sleep(1200);
 say(await status(3) === 'accepted' && await js(`document.activeElement === rowEl(4).querySelector('textarea')`), 'Ctrl+Enter 接受並把游標移到下一行', `選到第 ${await focus()} 行`);
 await load(); await js(`(()=>{const x=rowEl(2).querySelector('select');x.value='講者A';x.dispatchEvent(new Event('change',{bubbles:true}))})()`); await sleep(900);
 say(await js(`P.segments[2].speaker`) === '講者A', '改這一行的講者');
-ws.close(); chrome.kill(); process.exit(0);
+close();

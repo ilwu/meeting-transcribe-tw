@@ -5,9 +5,10 @@
 - 一段對應逐字稿的哪幾行由模型填、程式驗證；模型漏掉的行照原文放進來，不會默默不見
 - 講者照專案的，模型寫的名字只有真的在那幾行裡才採用
 - 哪一段不可信由程式算（兩個引擎對不上的比例、多出原話沒有的名字、縮得太短），不靠模型自己承認
-輸出 <會議資料夾>/readable.json。
+- 使用者改過、確認過的段落，重新整理時留著，只重做其他的
+輸出 <會議資料夾>/readable.json；蓋掉有人改過的版本之前，先留一份 readable.prev.json。
 """
-import hashlib, json, os, re, sys, time
+import hashlib, json, os, re, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -72,11 +73,12 @@ def usable_whisper(s):
 
 
 def split_chunks(segs):
-    """依字數分批，盡量切在換人說話的地方。"""
+    """依字數分批，盡量切在換人說話的地方；行號不連續（中間的段落使用者改過、留著不重做）也要切開。"""
     chunks, cur, size = [], [], 0
     for s in segs:
         changed = cur and cur[-1]["speaker"] != s["speaker"]
-        if (size >= CHUNK_CHARS and changed) or size >= CHUNK_CHARS * 1.5:
+        gap = cur and cur[-1]["id"] + 1 != s["id"]
+        if gap or (size >= CHUNK_CHARS and changed) or size >= CHUNK_CHARS * 1.5:
             chunks.append(cur)
             cur, size = [], 0
         cur.append(s)
@@ -149,8 +151,8 @@ def trust_checked(text, segs):
 
 
 def signature(segs):
-    """這幾行現在的內容：之後逐字稿改過、重建過，就知道這一段過期了。"""
-    return hashlib.sha1("\n".join(f"{s['speaker']}：{s['text']}" for s in segs).encode("utf-8")).hexdigest()[:12]
+    """這幾行現在的文字：之後逐字稿改過、重建過，就知道這一段過期了。不含講者：合併、改講者時整理稿直接跟著換，不算過期。"""
+    return hashlib.sha1("\n".join(s["text"] for s in segs).encode("utf-8")).hexdigest()[:12]
 
 
 def tidy(raw, segs, names):
@@ -188,6 +190,7 @@ def tidy(raw, segs, names):
         share = before / max(sum(len(r["text"]) for r in same), 1)
         q["start"] = round(src[0]["start"] + share * (src[-1]["end"] - src[0]["start"]), 1)
         q["sig"] = signature(src)
+        q["lines"] = [s["id"] for s in src if s["speaker"] == q["speaker"]]     # 這一段的話出自哪幾行：那幾行換了講者，這一段跟著換
         q["text"] = trust_checked(q["text"], src)
         q["added"] = added_words(q["text"], src)
         for w in q["added"]:                         # 直接標在字上，另存出去的檔也看得到；已經在〔？〕裡的不重複標
@@ -195,6 +198,28 @@ def tidy(raw, segs, names):
         size = sum(len(norm(s["text"])) for s in src)
         q["thin"] = size >= THIN_MIN and sum(len(norm(r["text"])) for r in same) < THIN_SHARE * size
     return out, len(missed)
+
+
+def kept_paragraphs(previous, segs):
+    """上一版裡使用者改過或確認過、逐字稿之後沒再改的段落，連同和它行號重疊的一起留（一行拆成好幾段時不能只留一半）。"""
+    by_id = {s["id"]: s for s in segs}
+    #====================================
+    # 行號重疊的段落歸成一組
+    #====================================
+    groups = []
+    for q in sorted((previous or {}).get("paragraphs", []), key=lambda q: q["from"]):
+        if groups and q["from"] <= groups[-1]["to"]:
+            groups[-1]["items"].append(q)
+            groups[-1]["to"] = max(groups[-1]["to"], q["to"])
+        else:
+            groups.append({"to": q["to"], "items": [q]})
+    #====================================
+    # 整組的逐字稿都沒變，而且有人動過，才留
+    #====================================
+    def same(q):
+        src = [by_id[i] for i in range(q["from"], q["to"] + 1) if i in by_id]
+        return signature(src) == q["sig"]
+    return [q for g in groups if any(x.get("checked") for x in g["items"]) and all(same(x) for x in g["items"]) for q in g["items"]]
 
 
 def generate(mdir, key=None):
@@ -208,6 +233,8 @@ def generate(mdir, key=None):
     segs = p["segments"]
     if not segs:
         sys.exit("這場會議沒有逐字稿可以整理")
+    kept = kept_paragraphs(load(mdir), segs)
+    done = {i for q in kept for i in range(q["from"], q["to"] + 1)}
     gl = glossary(mdir)
     if key is None:
         load_env(); key = os.environ["GEMINI_API_KEY"]
@@ -224,24 +251,77 @@ def generate(mdir, key=None):
         return gemini_text([{"text": prompt}], key, as_json=True)
 
     t0 = time.time()
-    chunks = split_chunks(segs)
+    chunks = [c for c in split_chunks([s for s in segs if s["id"] not in done]) if any(said_len(s) for s in c)]
     with ThreadPoolExecutor(max_workers=3) as pool:
         replies = list(pool.map(one, chunks))
-    if not any(replies):
+    if chunks and not any(replies):
         sys.exit("整理失敗：模型沒有回傳可用的內容")
 
     #====================================
     # 驗證並合併各批
     #====================================
-    paragraphs, missed = [], 0
+    paragraphs, missed = list(kept), 0
     for chunk, reply in zip(chunks, replies):
         found, n = tidy((reply or {}).get("paragraphs"), chunk, names)
         paragraphs += found
         missed += n
-    log(f"整理稿：{len(paragraphs)} 段（{len(chunks)} 批），照原文補上 {missed} 行")
+    paragraphs.sort(key=lambda q: q["from"])
+    log(f"整理稿：{len(paragraphs)} 段（{len(chunks)} 批，保留改過的 {len(kept)} 段），照原文補上 {missed} 行")
     return {"paragraphs": paragraphs,
-            "_meta": {"generated": time.strftime("%Y-%m-%d %H:%M"), "seconds": round(time.time() - t0), "missed": missed,
+            "_meta": {"id": f"{time.time_ns():x}", "generated": time.strftime("%Y-%m-%d %H:%M"), "seconds": round(time.time() - t0),
+                      "missed": missed, "kept": len(kept),
                       "edited_segments": sum(1 for s in segs if s["status"] != "pending"), "total_segments": len(segs)}}
+
+
+#------------------------------------------------------------------------
+# 使用者修改
+#------------------------------------------------------------------------
+
+def speaker_now(q, p):
+    """這一段現在算誰說的：使用者指定過的照他的，不然看那幾行逐字稿現在是誰。"""
+    if "speaker_ai" in q and q["speaker"] in p["speakers"]:
+        return q["speaker"]
+    by_id = {s["id"]: s["speaker"] for s in p["segments"]}
+    found = [by_id[i] for i in q.get("lines", []) if i in by_id]
+    return max(found, key=found.count) if found else q["speaker"]
+
+
+def merge_speaker(r, src, dst):
+    """兩位講者合併成一位：使用者在整理稿指定過的也要換，那個標籤之後就不存在了。"""
+    for q in r["paragraphs"]:
+        for k in ("speaker", "speaker_ai"):
+            if q.get(k) == src:
+                q[k] = dst
+
+
+def amend(q, body, p):
+    """改一段：text、speaker 直接改，checked 是聽過沒問題，revert 回到 AI 的版本。內容不對回傳原因，沒問題回傳空字串。"""
+    #====================================
+    # 還原成 AI 的版本
+    #====================================
+    if body.get("revert"):
+        q["text"], q["speaker"] = q.pop("text_ai", q["text"]), q.pop("speaker_ai", q["speaker"])
+        q.pop("checked", None)
+        return ""
+    q["speaker"] = speaker_now(q, p)
+    #====================================
+    # 檢查內容；沒帶文字的是按「沒問題」，不確定的字就是對的，問號拿掉
+    #====================================
+    text = str(body["text"]).strip() if "text" in body else re.sub(r"〔？([^〕]+)〕", r"\1", q["text"])
+    speaker = body.get("speaker", q["speaker"])
+    if not text:
+        return "內容不能是空的"
+    if speaker not in p["speakers"]:
+        return "沒有這位講者"
+    #====================================
+    # 記住 AI 的版本再改；改過就等於看過，不用再提醒
+    #====================================
+    for k, v in (("text", text), ("speaker", speaker)):
+        if v != q[k]:
+            q.setdefault(f"{k}_ai", q[k])
+            q[k] = v
+    q["checked"] = True
+    return ""
 
 
 #------------------------------------------------------------------------
@@ -262,8 +342,10 @@ def view(r, p):
     for q in r["paragraphs"]:
         src = [by_id[i] for i in range(q["from"], q["to"] + 1) if i in by_id]
         size = sum(said_len(s) for s in src)
-        out.append({**q, "time": fmt(q["start"]), "changed": signature(src) != q["sig"],
-                    "shaky": compared and size > 0 and sum(said_len(s) for s in src if shaky(s)) >= SHAKY_SHARE * size})
+        checked = bool(q.get("checked"))
+        out.append({**q, "speaker": speaker_now(q, p), "time": fmt(q["start"]), "changed": signature(src) != q["sig"], "checked": checked,
+                    "edited": "text_ai" in q or "speaker_ai" in q, "added": [] if checked else q["added"],
+                    "shaky": not checked and compared and size > 0 and sum(said_len(s) for s in src if shaky(s)) >= SHAKY_SHARE * size})
     return {"paragraphs": out, "_meta": {**r["_meta"], "compared": compared}}
 
 
@@ -273,8 +355,10 @@ def to_markdown(r, p, title):
     #====================================
     v = view(r, p)
     names = {k: (x.get("name") or k) for k, x in p.get("speakers", {}).items()}
+    fixed = sum(q["checked"] for q in v["paragraphs"])
     out = [f"# {title}：整理稿", "",
-           f"> {v['_meta']['generated']} 由 AI 把逐字稿理順，不是原話；方括號是時間，可回校對工具聽原音。"
+           f"> {v['_meta']['generated']} 由 AI 把逐字稿理順，不是原話，{len(v['paragraphs'])} 段裡有 {fixed} 段經過人工修改或確認；"
+           "有爭議時以逐字稿和錄音為準。方括號是時間，可回校對工具聽原音。"
            "〔？〕是不確定的字，⚠ 是可能聽錯、要聽原音確認的段落。", ""]
     #====================================
     # 逐段輸出
@@ -286,7 +370,21 @@ def to_markdown(r, p, title):
     return "\n".join(out).rstrip() + "\n"
 
 
+def load(mdir):
+    f = mdir / "readable.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
 def save(mdir, r):
+    #====================================
+    # 整份換新之前，上一版有人改過就留一份
+    #====================================
+    old = load(mdir)
+    if old and old["_meta"].get("id") != r["_meta"].get("id") and any(q.get("checked") for q in old["paragraphs"]):
+        shutil.copyfile(mdir / "readable.json", mdir / "readable.prev.json")
+    #====================================
+    # 存檔
+    #====================================
     (mdir / "readable.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
