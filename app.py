@@ -201,12 +201,24 @@ def projects():
     return jsonify(sorted(project_dirs()))
 
 
-_overview_cache = {}                                     # 專案資料夾 → ((project.json, meeting.json 的 mtime), 摘要)
+_overview_cache = {}                                     # 專案資料夾 → (幾個檔的 mtime, 摘要)
 
 
 def _sort_key(kv):
     # 日期開頭的會議由新到舊，research/projects 的實驗專案（不是日期開頭）放最後
     return (kv[0][:4].isdigit(), kv[0])
+
+
+def _check_progress(d, p):
+    """用整理稿的會議看的進度：重點確認了幾處。沒有整理稿是 None；還沒做會議紀錄時不知道要確認什麼，total 是 None。"""
+    r = readable.load(d)
+    if r is None:
+        return None
+    n = notes_mod.load(d)
+    if not n or n.get("_meta", {}).get("source") != "readable":
+        return {"done": 0, "total": None}
+    m = notes_mod.view(n, p, r)["_meta"]
+    return {"done": m["check_total"] - len(m["checks"]), "total": m["check_total"]}
 
 
 @app.get("/api/projects/overview")
@@ -215,7 +227,7 @@ def projects_overview():
     out = []
     for name, d in sorted(project_dirs().items(), key=_sort_key, reverse=True):
         mj = d / "meeting.json"
-        key = ((d / "project.json").stat().st_mtime, mj.stat().st_mtime if mj.exists() else 0)
+        key = tuple(f.stat().st_mtime if f.exists() else 0 for f in (d / "project.json", mj, d / "readable.json", d / "notes.json"))
         cached = _overview_cache.get(d)
         if not cached or cached[0] != key:
             p = json.loads((d / "project.json").read_text(encoding="utf-8"))
@@ -232,6 +244,7 @@ def projects_overview():
                                 if meta.get("silent_tail_from_sec") else []),
                             "computer_audio": (meta.get("recording") or {}).get("computer_audio"),
                             "screen_aligned_by": (meta.get("screen") or {}).get("aligned_by"),
+                            "check": _check_progress(d, p),
                             "done": sum(1 for s in p["segments"] if s["status"] != "pending"),
                             "total": len(p["segments"])})
             _overview_cache[d] = cached
@@ -289,42 +302,70 @@ def project(name):
 
 @app.get("/api/project/<name>/notes")
 def get_notes(name):
-    f = pdir(name) / "notes.json"
-    return jsonify(json.loads(f.read_text(encoding="utf-8")) if f.exists() else None)
+    d = pdir(name)
+    n = notes_mod.load(d)
+    return jsonify(notes_mod.view(n, load(name), readable.load(d)) if n else None)
 
 
 @app.get("/api/project/<name>/notes/md")
 def notes_md(name):
     """另存用的 Markdown：從 notes.json 現產，和面板顯示的一定是同一份。"""
-    f = pdir(name) / "notes.json"
-    if not f.exists():
+    d = pdir(name)
+    n = notes_mod.load(d)
+    if not n:
         abort(404)
-    return jsonify({"text": notes_mod.to_markdown(json.loads(f.read_text(encoding="utf-8")))})
+    return jsonify({"text": notes_mod.to_markdown(notes_mod.view(n, load(name), readable.load(d)))})
 
 
 @app.post("/api/project/<name>/notes")
 def make_notes(name):
-    """整理會議紀錄（約 30～60 秒，同步執行）。帶 answers 時是依「待確認」的回答重新整理。"""
+    """整理會議紀錄（約 30～60 秒，同步執行）。source 是從整理稿或逐字稿整理；帶 answers 時是依「待確認」的回答重新整理。"""
     #====================================
     # 解析參數
     #====================================
     b = request.get_json(silent=True) or {}
     d = pdir(name)
     answers = {q: a.strip() for q, a in (b.get("answers") or {}).items() if a and a.strip()}
-    previous = json.loads((d / "notes.json").read_text(encoding="utf-8")) if answers and (d / "notes.json").exists() else None
+    previous = notes_mod.load(d) if answers else None
+    source = b.get("source") or (previous or {}).get("_meta", {}).get("source", "transcript")
     template = b.get("template") or (previous or {}).get("_meta", {}).get("template", "general")
-    if template not in notes_mod.TEMPLATES:
+    if template not in notes_mod.TEMPLATES or source not in ("readable", "transcript"):
         abort(400)
 
     #====================================
     # 整理並存檔
     #====================================
     try:
-        n = notes_mod.generate(d, template, answers or None, previous)
+        n = notes_mod.generate(d, template, answers or None, previous, source)
     except SystemExit as e:                          # generate 失敗時用 sys.exit 帶訊息
         return jsonify({"error": str(e)}), 502
-    notes_mod.save(d, n)
-    return jsonify(n)
+    with _lock:
+        notes_mod.save(d, n)
+    return jsonify(notes_mod.view(n, load(name), readable.load(d)))
+
+
+@app.post("/api/project/<name>/notes/item")
+def amend_notes(name):
+    """改會議紀錄的一處（內容見 notes.amend），回傳改完的整份。"""
+    body = request.get_json()
+    d = pdir(name)
+    with _lock:
+        #====================================
+        # 畫面上的要和存的是同一份
+        #====================================
+        n = notes_mod.load(d)
+        if not n or body.get("id") != n.get("_meta", {}).get("id"):
+            return jsonify({"error": "會議紀錄已經重新整理過，請重開這個分頁再改"}), 409
+        #====================================
+        # 先把名字換成現在的再改：使用者看到、改的是換過名字的版本
+        #====================================
+        p = load(name)
+        n = notes_mod.sync_names(n, p)
+        problem = notes_mod.amend(n, body.get("path", ""), body.get("value", ""))
+        if problem:
+            return jsonify({"error": problem}), 400
+        notes_mod.save(d, n)
+    return jsonify(notes_mod.view(n, p, readable.load(d)))
 
 
 @app.get("/api/project/<name>/readable")
@@ -504,6 +545,9 @@ def speakers(name):
             if r:
                 readable.merge_speaker(r, src, dst)
                 readable.save(pdir(name), r)
+            n = notes_mod.load(pdir(name))
+            if n:
+                notes_mod.save(pdir(name), notes_mod.sync_names(n, p, {src: dst}))
         save(name, p)
     return jsonify(p["speakers"])
 

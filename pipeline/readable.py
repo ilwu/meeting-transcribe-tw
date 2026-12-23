@@ -16,14 +16,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from transcribe_gemini import load_env  # noqa: E402
 from run import gemini_text, glossary, log  # noqa: E402
-from notes import fmt  # noqa: E402
-from textutil import norm  # noqa: E402
+from textutil import fmt, norm  # noqa: E402
 
 CHUNK_CHARS = 2500           # 一次送多少字的逐字稿：一次送太多，模型會越寫越短、漏掉理由與細節
 CONTEXT_LINES = 5            # 每一批附上前面幾行，讓模型看得懂「那個」「它」指什麼
 MIN_SAID = 4                 # 不到這麼多字的是附和（好、對、了解），省略也不算漏
 SHAKY_CER = 0.5              # 一行的差異率超過這麼多，兩個引擎等於各聽各的
 SHAKY_SHARE = 0.4            # 一段裡這種行的字數占到這麼多，就請使用者聽原音
+UNCLEAR_MIN = 150            # 說不到這麼多字的講者不提醒：幾句話的比例沒有意義
 THIN_MIN = 150               # 原話至少這麼多字才檢查縮得太短：短的段落去掉口吃本來就剩不多
 THIN_SHARE = 0.3             # 正常會留下四到七成
 MAX_HEADING = 20
@@ -331,6 +331,23 @@ def amend(q, body, p):
 def shaky(s):
     """兩個引擎對不上、也還沒有人校對過的行。"""
     return s["status"] == "pending" and (s.get("whisper_cer") is None or s["whisper_cer"] > SHAKY_CER)
+
+
+def unclear_speakers(p):
+    """話有不少、但大半兩個引擎對不上的講者：[(標籤, 對不上的比例)]。這些話多半沒聽清楚，會議紀錄可能漏掉。"""
+    #====================================
+    # 沒跑 whisper 就沒有東西可以對照
+    #====================================
+    if not any(s.get("text_whisper") for s in p["segments"]):
+        return []
+    #====================================
+    # 每位講者對不上的字數比例；校對過的行也算進總數
+    #====================================
+    total, bad = {}, {}
+    for s in p["segments"]:
+        total[s["speaker"]] = total.get(s["speaker"], 0) + said_len(s)
+        bad[s["speaker"]] = bad.get(s["speaker"], 0) + (said_len(s) if shaky(s) else 0)
+    return sorted(((k, bad[k] / n) for k, n in total.items() if n >= UNCLEAR_MIN and bad[k] >= SHAKY_SHARE * n), key=lambda x: -x[1])
 
 
 def view(r, p):

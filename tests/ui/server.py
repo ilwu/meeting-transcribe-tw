@@ -1,5 +1,5 @@
 """校對工具的測試站（5078）：資料在暫存資料夾，一場 40 行的假會議和一場 2 行的；存檔刻意慢 400 毫秒，模擬大的會議。
-整理稿用假的模型：等 1 秒，每一行原樣放回來。給 click.mjs、readable.mjs 用，也可以自己開瀏覽器操作。用 Ctrl+C 關掉。"""
+整理稿與會議紀錄用假的模型：等 1 秒；整理稿每一行原樣放回來，會議紀錄固定那幾條。給 click.mjs、readable.mjs、notes.mjs 用，也可以自己開瀏覽器操作。用 Ctrl+C 關掉。"""
 import json
 import os
 import re
@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "pipeline"), str(ROOT / "tests")]
 import app  # noqa: E402
+import notes  # noqa: E402
 import readable  # noqa: E402
 import recorder  # noqa: E402
 import version  # noqa: E402
@@ -52,7 +53,16 @@ def fake_model(parts, key, as_json):
     return {"paragraphs": [{"heading": "", "speaker": "", "from": int(i), "to": int(i), "text": t} for i, t in found]}
 
 
+def fake_notes(parts, key, as_json):
+    """決議用到第 3、4 行（第 3 行兩個引擎對不上），待辦用到第 10 行（也對不上）。"""
+    time.sleep(1)
+    return {"title": "測試會議", "summary": "講者B 說明流程", "decisions": [{"text": "先做甲", "time": "00:30"}, {"text": "再做乙", "time": "00:40"}],
+            "action_items": [{"owner": "講者B", "task": "準備資料", "due": "2026-01-09", "time": "01:40"}], "open_questions": [],
+            "topics": [{"title": "流程", "start": "00:00", "points": [{"text": "開場", "time": "00:00"}]}], "review_items": [{"question": "期限對嗎？", "time": "01:40"}]}
+
+
 readable.gemini_text, readable.load_env = fake_model, lambda: None
+notes.gemini_text, notes.load_env = fake_notes, lambda: None
 os.environ.setdefault("GEMINI_API_KEY", "測試站不會用到")
 app.VERSION.update(running=version.read(ROOT), ready=True, checking=False)      # 資料夾是暫存的、不是 git repo，版次直接給這個 repo 的
 print("資料位置", tmp, flush=True)

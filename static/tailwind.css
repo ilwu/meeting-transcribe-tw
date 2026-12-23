@@ -77,6 +77,24 @@
   mark { @apply rounded-sm bg-amber-200 px-0.5 text-inherit; }
 
   /* 會議紀錄 */
+  .notes .ed { @apply cursor-text rounded hover:bg-slate-100; }
+  .notes .ed:empty::before { @apply text-slate-300 content-['—']; }
+  .notes .ed[contenteditable="plaintext-only"] { @apply bg-white ring-2 ring-indigo-300 outline-none; }
+  .notes .later { @apply ml-1 rounded bg-amber-50 px-1 text-xs whitespace-nowrap text-amber-700; }
+  .notes .remind { @apply mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200; }
+  .notes .checks { @apply mb-3 rounded-lg bg-white p-3 ring-1 ring-amber-300; }
+  .notes .check { @apply mt-2 border-t border-slate-100 pt-2 leading-relaxed; }
+  .notes .check .btn { @apply mt-1; }
+
+  /* 流程列：打勾是做完了，深色是現在這一步 */
+  .steps { @apply mt-3 flex items-center gap-2 overflow-x-auto text-xs text-slate-400; }
+  .steps button { @apply flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 whitespace-nowrap hover:bg-slate-100; }
+  .steps i { @apply grid size-4 place-items-center rounded-full bg-slate-200 text-[10px] text-slate-600 not-italic; }
+  .steps .ok { @apply text-emerald-700; }
+  .steps .ok i { @apply bg-emerald-500 text-white; }
+  .steps .now { @apply font-medium text-indigo-600; }
+  .steps .now i { @apply bg-indigo-600 text-white; }
+
   .notes h2 { @apply mt-1 mb-2 text-base font-semibold text-slate-900; }
   .notes h3 { @apply mt-4 mb-1 text-sm font-semibold text-slate-800; }
   .notes p { @apply leading-relaxed; }

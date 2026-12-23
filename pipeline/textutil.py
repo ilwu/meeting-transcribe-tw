@@ -6,6 +6,12 @@ import opencc
 _cc = opencc.OpenCC("t2s")
 
 
+def fmt(sec):
+    """秒數 → mm:ss；分鐘數可以超過 59。"""
+    sec = int(round(sec))
+    return f"{sec // 60:02d}:{sec % 60:02d}"
+
+
 def norm(t):
     """轉簡體、去標點與空白、轉小寫，讓繁簡與標點差異不算錯。"""
     return re.sub(r"[^\w]", "", _cc.convert(t)).lower()
